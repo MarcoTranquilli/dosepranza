@@ -7,7 +7,11 @@ let db,auth,stop,epoch=0,rows=[],supplier='all',ready=false,isFromCache=true,aut
 const allowed=u=>u&&!u.isAnonymous&&u.emailVerified&&u.providerData.some(p=>p.providerId==='google.com')&&C.manager(u.email);
 const text=(id,value)=>{el(id).textContent=value;};
 function clear(){isFromCache=true;el('admin-cache-status').hidden=true;for(const id of ['kpi-revenue','kpi-revenue-sub','kpi-orders-count','kpi-users-count','kpi-avg-ticket','orders-found-count','russo-tot','russo-count','russo-items','pagnottella-tot','pagnottella-count','pagnottella-items'])text(id,'—');rows=[];ready=false;el('orders-tbody').replaceChildren();el('packing-list').replaceChildren();for(const id of ['btn-export-csv','btn-copy-summary'])el(id).disabled=true;}
-function selected(){return A.select(rows,{supplier,range:A.rangeFor('custom',new Date(),el('date-select').value,el('date-select').value)});}
+function selected(){
+ const range=A.rangeFor('custom',new Date(),el('date-select').value,el('date-select').value);
+ const operational=rows.filter(o=>!o.isScheduled || window.DoseRussoScheduling?.isOperational(o,el('date-select').value));
+ return A.select(operational.map(o=>o.isScheduled?{...o,originalCreatedAt:o.createdAt,createdAt:range.startDate}:o),{supplier,range});
+}
 function render(){
  if(!allowed(auth.currentUser)||!ready)return;
  const result=selected(),data=result.rows,k=A.aggregate(data);
@@ -15,7 +19,7 @@ function render(){
  for(const id of ['russo','pagnottella']){const g=A.aggregate(data.filter(o=>o.supplierId===id));text(id+'-tot',money(g.cents));text(id+'-count',g.count);text(id+'-items',g.units);}
  text('data-status',`${result.excluded} record esclusi dai calcoli. Valore ordinato, non incasso verificato. ${isFromCache ? 'Dati da cache locale, non verificati dal server.' : 'Dati sincronizzati dal server.'} Orario di riferimento Pagnottella: 11:00, non blocca gli ordini.`);
  const body=el('orders-tbody');body.replaceChildren();
- for(const o of data){const tr=document.createElement('tr');for(const value of [new Intl.DateTimeFormat('it-IT',{timeZone:A.ZONE,hour:'2-digit',minute:'2-digit'}).format(A.toDate(o.createdAt)),o.user||o.email||'Non disponibile',A.SUPPLIERS[A.supplier(o)],o.items.map(i=>`${A.quantity(i)} × ${i.name}${i.details?' · '+i.details:''}`).join('; ')+(o.notes||o.allergies?' — '+(o.notes||o.allergies):''),money(Math.round(o.total*100)),o.confirmationStatus||o.orderStatus||o.status||'Non verificato']){const td=document.createElement('td');td.textContent=value;tr.append(td);}body.append(tr);}
+ for(const o of data){const tr=document.createElement('tr');for(const value of [new Intl.DateTimeFormat('it-IT',{timeZone:A.ZONE,hour:'2-digit',minute:'2-digit'}).format(A.toDate(o.originalCreatedAt || o.createdAt)),o.user||o.email||'Non disponibile',A.SUPPLIERS[A.supplier(o)],o.items.map(i=>`${A.quantity(i)} × ${i.name}${i.details?' · '+i.details:''}`).join('; ')+(o.notes||o.allergies?' — '+(o.notes||o.allergies):''),money(Math.round(o.total*100)),o.confirmationStatus||o.orderStatus||o.status||'Non verificato']){const td=document.createElement('td');td.textContent=value;tr.append(td);}body.append(tr);}
  if(!data.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.textContent='Nessun ordine valido per la selezione.';tr.append(td);body.append(tr);}
  const packing=new Map();for(const o of data)for(const i of o.items){const label=`${A.SUPPLIERS[A.supplier(o)]} · ${i.name}${i.details?' · '+i.details:''}`;packing.set(label,(packing.get(label)||0)+A.quantity(i));}
  el('packing-list').replaceChildren();for(const [label,n] of packing){const li=document.createElement('li');li.textContent=`${n} × ${label}`;el('packing-list').append(li);}
@@ -23,13 +27,26 @@ function render(){
 }
 function load(){
  stop?.();stop=null;const ticket=++epoch;clear();if(!db||!allowed(auth.currentUser))return;
- try{const range=A.rangeFor('custom',new Date(),el('date-select').value,el('date-select').value);text('data-status','Caricamento...');stop=onSnapshot(query(collection(db,'orders'),where('createdAt','>=',range.startDate),where('createdAt','<',range.endDate),orderBy('createdAt'),limit(5001)),{includeMetadataChanges:true},snap=>{
- if(ticket!==epoch||!allowed(auth.currentUser))return;
- if(snap.size>5000){clear();text('data-status','Limite di 5000 ordini superato: riepilogo ed export disabilitati.');return;}
- isFromCache=snap.metadata.fromCache;el('admin-cache-status').hidden=!isFromCache;
- rows=snap.docs.map(d=>{const o=d.data();return {...o,id:d.id,uid:o.uid??o.userId,email:o.email??o.userEmail,user:o.user??o.userName,total:o.total??o.totalAmount??(Number.isSafeInteger(o.totalCents)?o.totalCents/100:undefined)};});ready=true;render();
- },error=>{if(ticket!==epoch)return;clear();text('data-status',`Lettura non disponibile (${error.code||'errore'}). Verificare permessi e indici.`);});}catch{clear();text('data-status','Seleziona una data valida non futura.');}
+ const subscriptions=[];stop=()=>subscriptions.forEach(fn=>fn());
+ try {
+  const range=A.rangeFor('custom',new Date(),el('date-select').value,el('date-select').value);
+  const queries=[query(collection(db,'orders'),where('createdAt','>=',range.startDate),where('createdAt','<',range.endDate),orderBy('createdAt'),limit(5001))];
+  if(window.DoseRussoScheduling)queries.push(query(collection(db,'orders'),where('supplierId','==','russo'),where('scheduledDate','==',el('date-select').value),limit(5001)));
+  const snapshots=new Array(queries.length).fill(null);
+  const failed=error=>{if(ticket!==epoch)return;stop?.();++epoch;clear();text('data-status', 'Lettura non disponibile ('+(error.code||'errore')+'). Verificare permessi e indici.');};
+  text('data-status','Caricamento...');
+  queries.forEach((q,index)=>subscriptions.push(onSnapshot(q,{includeMetadataChanges:true},snap=>{
+   if(ticket!==epoch||!allowed(auth.currentUser))return;
+   if(snap.size>5000){failed({code:'limite-5000-ordini'});return;}
+   snapshots[index]=snap;if(snapshots.some(s=>!s))return;
+   isFromCache=snapshots.some(s=>s.metadata.fromCache);el('admin-cache-status').hidden=!isFromCache;
+   const merged=new Map();for(const snapshot of snapshots)for(const d of snapshot.docs){const o=d.data();merged.set(d.id,{...o,id:d.id,uid:o.uid??o.userId,email:o.email??o.userEmail,user:o.user??o.userName,total:o.total??o.totalAmount??(Number.isSafeInteger(o.totalCents)?o.totalCents/100:undefined)});}
+   rows=[...merged.values()];ready=true;render();
+  },failed)));
+ }catch{stop?.();clear();text('data-status','Seleziona una data valida non futura.');}
 }
+if(window.DoseRussoScheduling) setInterval(()=>{if(ready)render();},15000);
+
 el('date-select').value=C.day();el('date-select').max=C.day();
 el('date-select').addEventListener('change',load);el('btn-refresh').onclick=load;
 el('btn-date-today').onclick=()=>{el('date-select').value=C.day();load();};

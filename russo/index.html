@@ -23,7 +23,7 @@
     <script src="russo/russo-auth-guard.js?v=20261103-fix1"></script>
     <link rel="stylesheet" href="russo/threshold-status.css?v=russo-threshold-1">
     <script src="pagnottella-gourmet/order-analytics.js?v=russo-threshold-client-1" defer></script>
-    <script src="russo/threshold-status.js?v=russo-threshold-client-1" defer></script>
+    <script src="russo/threshold-status.js?v=20261203-scheduled" defer></script>
 <script src="shared/cart-sync.js?v=drafts-1"></script>
 <link rel="stylesheet" href="shared/user-experience.css?v=20261110-ux1">
 <script src="shared/user-preferences.js?v=20261111-phase2"></script>
@@ -32,11 +32,13 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#ffffff">
 <link rel="apple-touch-icon" href="/dosepranza/favicondosepranza.png">
-<script src="shared/checkout-utils.js?v=20261113-v211"></script>
+<script src="shared/checkout-utils.js?v=20261203-scheduled"></script>
 <link rel="stylesheet" href="shared/satispay-stock.css?v=20261113-v211">
+<script src="shared/russo-scheduling.js?v=20261203-scheduled"></script>
 <script src="shared/satispay-and-stock.js?v=20261113-v211"></script>
 <script src="shared/satispay-ui.js?v=20261113-v211"></script>
 <script defer src="shared/supplier-stock.js?v=20261113-v211"></script>
+<style>[data-russo-immediate-payment-info][hidden]{display:none!important}#order-send-modal,#order-confirm-modal{z-index:11000}#order-send-modal>div,#order-confirm-modal>div{max-height:90dvh;overflow-y:auto}#order-send-submit{min-height:44px}</style>
 </head>
 <body class="russo-editorial bg-background text-text-main pb-20 font-sans">
 
@@ -98,8 +100,15 @@
         </div>
 
         <main>
+            <section class="card p-5 rounded-3xl mb-4" aria-label="Data di consegna Russo">
+              <label for="russo-delivery-date">Consegna Alimentari Russo</label>
+              <input id="russo-delivery-date" type="date" style="min-height:44px;max-width:100%">
+              <button id="russo-delivery-today" type="button" class="btn btn-ghost">Oggi</button>
+              <p id="russo-schedule-info" role="status" aria-live="polite"></p>
+            </section>
+
             <section id="menu-view" class="view active"><aside id="russo-usual" hidden style="padding:16px;border:1px solid var(--border,#ddd);border-radius:16px;margin-bottom:16px"><p id="russo-usual-summary"></p><button id="russo-usual-repeat" type="button" style="min-height:44px">Ripeti questo ordine</button></aside><p id="russo-usual-status" role="status"></p>
-                <div class="card qr-payment-card p-5 rounded-3xl mb-4 flex items-center gap-4">
+                <div data-russo-immediate-payment-info class="card qr-payment-card p-5 rounded-3xl mb-4 flex items-center gap-4">
                     <img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&amp;data=https%3A%2F%2Fweb.satispay.com%2Fapp%2Fopen%2Fshops%2F986e3af6-8a54-4c3d-9c23-b741ca0f8cc0" class="w-20 h-20 rounded-2xl shadow-sm border border-gray-100" alt="QR pagamento Alimentari Russo">
                     <div class="min-w-0">
                         <p class="font-black text-xs uppercase text-primary mb-1 tracking-widest">Pagamento Alimentari Russo</p>
@@ -411,7 +420,7 @@
 
             <section id="cart-view" class="view">
                 <h2 class="text-2xl font-black mb-6 tracking-tighter section-title">Riepilogo Ordine</h2>
-                <div class="card qr-payment-card p-5 rounded-3xl mb-4 flex items-center gap-4">
+                <div data-russo-immediate-payment-info class="card qr-payment-card p-5 rounded-3xl mb-4 flex items-center gap-4">
                     <img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&amp;data=https%3A%2F%2Fweb.satispay.com%2Fapp%2Fopen%2Fshops%2F986e3af6-8a54-4c3d-9c23-b741ca0f8cc0" class="w-20 h-20 rounded-2xl shadow-sm border border-gray-100" alt="QR pagamento Alimentari Russo">
                     <div class="min-w-0">
                         <p class="font-black text-xs uppercase text-primary mb-1 tracking-widest">Pagamento Alimentari Russo</p>
@@ -853,7 +862,7 @@
             <p class="text-[11px] text-gray-500 mb-4">Grazie, il tuo ordine è stato registrato con successo. Ti aggiorneremo quando verrà preso in carico.</p>
             <div class="bg-gray-50 rounded-2xl p-4 text-left mb-4">
                 <p class="text-[10px] text-gray-400 uppercase font-bold mb-2">Riepilogo</p>
-                <div id="order-confirm-summary" class="text-[11px] font-bold text-gray-700"></div>
+                <div id="order-confirm-summary" class="text-[11px] font-bold text-gray-700"></div><p id="russo-payment-status" role="status" aria-live="polite"></p>
             </div>
             <div class="flex gap-2">
                 <button data-action="close-order-confirm" class="flex-1 btn btn-ghost text-[11px] py-3">Chiudi</button>
@@ -906,7 +915,7 @@
     <script type="module" src="sw-killer.js?v=pages-recovery-2"></script>
     <script src="shared/google-login-ui.js?v=20261103-fix1"></script>
     <script src="shared/russo-login-ui.js?v=20261103-fix1"></script>
-    <script type="module" src="app.v20260325.js?v=20261113-v211"></script>
+    <script type="module" src="app.v20260325.js?v=20261203-scheduled"></script>
     <script src="feedback/vendor/html2canvas.min.js?v=feedback-1"></script>
     <script src="feedback/logger.js?v=feedback-1"></script>
     <script src="feedback/diagnostics.js?v=feedback-1"></script>

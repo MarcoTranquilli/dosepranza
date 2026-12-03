@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source = fs.readFileSync(new URL('../app.v20260325.js', import.meta.url), 'utf8');
 const cutoff = source.match(/const ORDER_CUTOFF = (\{[^;]+\});/)[1];
-const predicate = source.slice(source.indexOf('const isOrderWindowOpen = () => {'), source.indexOf('const ensureOrderWindow ='));
+const predicate = source.slice(source.indexOf('const isTodayOrderWindowOpen = () => {'), source.indexOf('const isOrderWindowOpen ='));
 
 for (const [instant, expected] of [
   ['2026-10-19T08:29:59Z', true],
@@ -15,8 +15,8 @@ for (const [instant, expected] of [
   ['2026-12-07T09:30:00Z', false]
 ]) {
   test(`Russo checkout uses Rome cutoff at ${instant}`, () => {
-    class Clock extends Date { constructor(...args) { super(...(args.length ? args : [instant])); } }
-    const actual = vm.runInNewContext(`const isLocalE2E=false; const ORDER_CUTOFF=${cutoff}; ${predicate} isOrderWindowOpen();`, {Date:Clock, Intl});
+    class Clock extends Date { constructor(...args) { super(...(args.length ? args : [instant])); } static now(){return Date.parse(instant);} }
+    const actual = vm.runInNewContext(`const isLocalE2E=false; const ORDER_CUTOFF=${cutoff}; ${predicate} isTodayOrderWindowOpen();`, {Date:Clock, Intl,window:{}});
     assert.equal(actual, expected);
   });
 }

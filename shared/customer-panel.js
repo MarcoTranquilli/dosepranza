@@ -84,10 +84,14 @@
  const result=node('div');let request=0;
  async function load(){const ticket=++request;result.replaceChildren(node('p','Caricamento...'));const {start,end}=C.range(date.value);let cursor;const rows=[];
  for(;;){let q=sdk.query(sdk.collection(db,'orders'),sdk.where('createdAt','>=',start),sdk.where('createdAt','<',end),sdk.orderBy('createdAt'),sdk.limit(250));if(cursor)q=sdk.query(q,sdk.startAfter(cursor));const snap=await sdk.getDocs(q);if(!valid()||ticket!==request)return;rows.push(...snap.docs.map(d=>d.data()));if(rows.length>5000)throw Error('Troppi ordini');if(snap.size<250)break;cursor=snap.docs.at(-1);}
+ await import('./russo-scheduling.js');
+ const scheduledQuery=sdk.query(sdk.collection(db,'orders'),sdk.where('supplierId','==','russo'),sdk.where('scheduledDate','==',date.value),sdk.limit(501));
+ const scheduled=await sdk.getDocs(scheduledQuery);if(!valid()||ticket!==request)return;if(scheduled.size>500)throw Error('Troppi ordini programmati');
+ const regular=rows.filter(o=>!o.isScheduled);rows.splice(0,rows.length,...regular,...scheduled.docs.map(d=>d.data()).filter(o=>window.DoseRussoScheduling.isOperational(o,date.value)));
  result.replaceChildren();for(const id of ['russo','pagnottella']){result.append(node('h3',id==='russo'?'Alimentari Russo':'Pagnottella Gourmet'));const table=node('table'),head=node('tr');for(const h of ['Cliente','Prodotti','Note','Stato'])head.append(node('th',h));table.append(head);
  for(const o of rows.filter(o=>o.supplierId===id)){const tr=node('tr');for(const value of [o.user||o.userName||o.email||'Nominativo non disponibile',(o.items||[]).map(i=>`${i.quantity??i.qty??1} × ${i.name}`).join(' · '),o.allergies||o.notes||'',o.confirmationStatus||o.orderStatus||'Non verificato'])tr.append(node('td',String(value)));table.append(tr);}result.append(table);}
  }
- const toggle=button('Riepilogo Ordini Ufficio',async()=>{panel.hidden=!panel.hidden;if(!panel.hidden)await load();});shortcuts.append(toggle);host.append(panel);panel.hidden=true;panel.append(node('h3','Ordini ufficio · sola lettura'),date,button('Mostra data',load),result);
+ const toggle=button('Riepilogo Ordini Ufficio',async()=>{panel.hidden=!panel.hidden;if(!panel.hidden)await load();});shortcuts.append(toggle);host.append(panel);panel.hidden=true;let phase='';const scheduleTimer=setInterval(()=>{if(!valid()){clearInterval(scheduleTimer);return;}const clock=window.DoseRussoScheduling?.clock();const next=clock?clock.day+':'+(clock.seconds>=32400):'';if(next!==phase){phase=next;if(!panel.hidden)load().catch(()=>{result.textContent='Riepilogo non disponibile. Riprova.';});}},15000);panel.append(node('h3','Ordini ufficio · sola lettura'),date,button('Mostra data',load),result);
  });}
  const timer=setInterval(()=>{const app=getApps().find(a=>a.name==='[DEFAULT]');if(app){clearInterval(timer);attach(app);}},500);
  setTimeout(()=>clearInterval(timer),30000);

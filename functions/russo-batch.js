@@ -32,16 +32,21 @@ function windowFor(date, supplier = suppliers.russo) {
   return {day, start:new Date(civil('00')), cutoff:new Date(civil(hour) + Number(minute) * 60000)};
 }
 
+function eligible(o, window, supplier) {
+  const date = o.createdAt?.toDate?.() || new Date(o.createdAt);
+  const scheduled = supplier.id === 'russo' && o.isScheduled === true;
+  return o.supplierId === supplier.id && Number.isFinite(date.getTime()) && date < window.cutoff
+    && (scheduled ? o.scheduledDate === window.day : date >= window.start)
+    && o.isTest !== true && o.test !== true && o.e2e !== true && (!o.orderType || o.orderType === 'order')
+    && ![o.status,o.orderStatus,o.paymentStatus].some(s=>/^(cancelled|canceled|annullato|draft|bozza|void|refunded)$/i.test(s || ''));
+}
 function summarize(docs, window, supplier = suppliers.russo) {
   let totalCents = 0, count = 0;
   const users = new Set();
   const excluded = /^(cancelled|canceled|annullato|draft|bozza|void|refunded)$/i;
   for (const doc of docs) {
     const o = doc.data();
-    const date = o.createdAt?.toDate?.() || new Date(o.createdAt);
-    if (o.supplierId !== supplier.id || !Number.isFinite(date.getTime()) || date < window.start || date >= window.cutoff
-      || o.isTest === true || o.test === true || o.e2e === true || (o.orderType && o.orderType !== 'order')
-      || [o.status, o.orderStatus, o.paymentStatus].some(s => excluded.test(s || ''))) continue;
+    if (!eligible(o, window, supplier)) continue;
     const cents = Math.round(o.total * 100);
     if (typeof o.total !== 'number' || !Number.isSafeInteger(cents) || cents <= 0
       || Math.abs(o.total * 100 - cents) > 0.00001) throw fail('batch_invalid_amount');
@@ -61,7 +66,7 @@ function envelope(summary, day, from, recipient, supplier = suppliers.russo) {
   const message = supplier.rules.type === 'DIRECT_CONFIRMATION'
     ? "Il tuo ordine e' confermato. Non e' prevista una soglia minima collettiva."
     : confirmed
-    ? "La soglia minima di 20,00 EUR e' stata raggiunta. L'ordine collettivo e' confermato e in preparazione."
+    ? "La soglia minima di 20,00 EUR e' stata raggiunta. L'ordine collettivo e' confermato e in preparazione. Per gli ordini programmati puoi ora aprire la ricevuta e pagare: https://marcotranquilli.github.io/dosepranza/russo/"
     : "Alle 10:30 la soglia minima di 20,00 EUR non e' stata raggiunta: gli ordini Alimentari Russo per oggi sono annullati. Consulta la disponibilita degli altri fornitori nell'app.";
   return {
     from, to:[recipient],
@@ -99,10 +104,18 @@ async function runBatch({db, transporter, from, scheduledAt, supplierId = 'russo
         .orderBy('createdAt', 'desc').limit(1001);
       const orders = await tx.get(query);
       if (orders.docs.length > 1000) throw fail('batch_too_many_orders');
-      const summary = summarize(orders.docs, window, supplier);
+      let docs = orders.docs.filter(d=>d.data().isScheduled !== true);
+      if (supplier.id === 'russo') {
+        const scheduled = await tx.get(db.collection('orders').where('supplierId','==','russo').where('scheduledDate','==',window.day).limit(401));
+        const reservations = scheduled.docs.filter(d=>d.data().isScheduled === true);
+        if (reservations.length > 400) throw fail('batch_too_many_scheduled_orders');
+        docs = docs.concat(reservations);
+      }
+      const summary = summarize(docs, window, supplier);
+      const scheduledOrderIds = docs.filter(d=>d.data().isScheduled === true && eligible(d.data(),window,supplier)).map(d=>d.id);
       if (supplier.id === 'pagnottella' && summary.orderCount === 0) return {skipped:true};
-      batch = {...summary, mode:'SMTP_V1', acceptedRecipients:[], messageIds:[], sendingIndex:null, day:window.day, supplierId:supplier.id,
-        decision:summary.totalCents >= 2000 ? 'CONFIRMED' : 'NOT_CONFIRMED',
+      batch = {...summary, scheduledOrderIds, mode:'SMTP_V1', acceptedRecipients:[], messageIds:[], sendingIndex:null, day:window.day, supplierId:supplier.id,
+        decision:summary.totalCents >= supplier.rules.minTotalCents ? 'CONFIRMED' : 'NOT_CONFIRMED',
         envelopes:[...new Set([...summary.recipients, ADMIN])].sort().map(email => envelope(summary, window.day, from, email, supplier)), firstAttemptAtMs:now,
         idempotencyKey:`${supplier.id}-smtp-v1-${window.day}`};
     }
@@ -127,7 +140,7 @@ async function runBatch({db, transporter, from, scheduledAt, supplierId = 'russo
     const accepted = [...(claim.acceptedRecipients || [])], messageIds = [...(claim.messageIds || [])];
     const save = async patch => db.runTransaction(async tx => {
       const latest = await tx.get(ref);
-      if (latest.data()?.owner !== owner) throw fail('batch_lease_lost');
+      if (latest.data()?.owner !== owner || latest.data()?.leaseUntilMs <= clock().getTime()) throw fail('batch_lease_lost');
       tx.update(ref, {...patch, updatedAt:serverTimestamp()});
     });
     for (let i = 0; i < claim.envelopes.length; i++) {
@@ -155,6 +168,20 @@ async function runBatch({db, transporter, from, scheduledAt, supplierId = 'russo
     await db.runTransaction(async tx => {
       const latest = await tx.get(ref);
       if (latest.data()?.owner !== owner) throw fail('batch_lease_lost');
+      const scheduledRefs = (claim.scheduledOrderIds || []).map(id=>db.doc('orders/'+id));
+      const scheduledDocs = [];
+      for (const orderRef of scheduledRefs) scheduledDocs.push(await tx.get(orderRef));
+      for (let i=0;i<scheduledRefs.length;i++) {
+        const order=scheduledDocs[i].data();
+        if (!order || !eligible(order,window,supplier)) throw fail('batch_order_changed');
+        tx.update(scheduledRefs[i], {
+          confirmationStatus:claim.decision, confirmationBatchId:window.day+'_'+supplier.id,
+          confirmationUpdatedAt:serverTimestamp(), scheduledBatchProcessed:true,
+          status:claim.decision==='CONFIRMED'?'confirmed':'cancelled',
+          orderStatus:claim.decision==='CONFIRMED'?'submitted':'cancelled',
+          paymentStatus:claim.decision==='CONFIRMED'?'pending':'cancelled'
+        });
+      }
       tx.update(ref, {status:'PROCESSED', processedAt:clock().toISOString(), leaseUntilMs:0,
         total:claim.totalCents / 100, ordersCount:claim.orderCount, recipients:claim.envelopes.map(mail => mail.to[0]),
         deliveryStatus:'ACCEPTED', messageIds});

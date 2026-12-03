@@ -58,7 +58,7 @@ function isValidOrder(order) {
   if (!Array.isArray(order.items) || order.items.length === 0) return false;
   if (Number(order.total || 0) <= 0) return false;
   const status = String(order.orderStatus || '').trim().toLowerCase();
-  if (['void', 'canceled', 'annullato', 'bozza', 'draft'].includes(status)) return false;
+  if (['void', 'cancelled', 'canceled', 'annullato', 'bozza', 'draft'].includes(status)) return false;
   return true;
 }
 
@@ -93,7 +93,7 @@ function parseFirestoreDocument(document) {
   };
 }
 
-async function fetchOrdersWithUserToken(token) {
+async function fetchOrdersWithUserToken(token, scheduledDate = null) {
   const res = await fetch(
     `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents:runQuery`,
     {
@@ -105,7 +105,11 @@ async function fetchOrdersWithUserToken(token) {
       body: JSON.stringify({
         structuredQuery: {
           from: [{ collectionId: 'orders' }],
-          orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }],
+          ...(scheduledDate ? {where:{compositeFilter:{op:'AND',filters:[
+            {fieldFilter:{field:{fieldPath:'supplierId'},op:'EQUAL',value:{stringValue:'russo'}}},
+            {fieldFilter:{field:{fieldPath:'scheduledDate'},op:'EQUAL',value:{stringValue:scheduledDate}}}
+          ]}}} : {}),
+          ...(scheduledDate ? {} : {orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }]}),
           limit: 250,
         },
       }),
@@ -136,8 +140,11 @@ exports.handler = async (event) => {
     if (!token) return json(401, { error: 'missing_token' }, origin);
 
     const todayKey = romeDateKey(new Date());
-    const orders = (await fetchOrdersWithUserToken(token))
+    const rows = await fetchOrdersWithUserToken(token);
+    if(romeMinutes(new Date()) >= 540) rows.push(...await fetchOrdersWithUserToken(token,todayKey));
+    const orders = [...new Map(rows.map(o=>[o.id,o])).values()]
       .filter((order) => {
+        if(order.isScheduled === true) return order.supplierId === 'russo' && order.scheduledDate === todayKey && romeMinutes(new Date()) >= 540;
         const createdAt = getDateFromValue(order.createdAt);
         return createdAt && romeDateKey(createdAt) === todayKey;
       })

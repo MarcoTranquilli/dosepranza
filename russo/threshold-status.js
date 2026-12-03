@@ -53,6 +53,10 @@
   }
   async function read(db, {sdk, now = new Date()} = {}) {
     if (!db) throw new Error('firestore_unavailable');
+    if(!sdk) {
+      const functions=await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js');
+      return (await functions.httpsCallable(functions.getFunctions(db.app,'europe-west1'),'russoScheduledThreshold')()).data;
+    }
     const fs = sdk || await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
     const analytics = window.DoseOrderAnalytics;
     const range = analytics.rangeFor('today', now);

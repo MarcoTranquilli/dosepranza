@@ -53,11 +53,13 @@
     const banner=document.createElement('aside');banner.className='dose-cutoff-banner';banner.hidden=true;banner.setAttribute('aria-label','Tempo indicativo per ordinare');
     const anchor=document.querySelector('main')||document.body;anchor.prepend(banner);
     const tick=()=>{
+      const delivery=root.DoseRussoScheduling?.validateDeliveryDate(document.getElementById('russo-delivery-date')?.value,new Date(root.DoseClock.now()));
+      const futureDelivery=supplier==='russo'&&delivery?.valid&&delivery.isScheduled;
       const state=countdown(new Date(root.DoseClock.now()),supplier==='russo'?'10:30':'11:00');
-      banner.hidden=!state.visible&&!state.closed;
+      banner.hidden=futureDelivery||(!state.visible&&!state.closed);
       banner.textContent=state.closed?(supplier==='russo'?'Ordini chiusi per oggi':'Dopo le 11:00 la consegna entro le 13:00 non è garantita'):'Rimangono '+state.text+' per ordinare';
       let local=false;try{local=root.DoseSupplierAccess?.isE2E?.()===true;}catch{}
-      if(state.closed&&supplier==='russo'&&!local)document.querySelectorAll('[data-action="send-order"]').forEach(button=>{button.disabled=true;});
+      if(state.closed&&supplier==='russo'&&!local&&!futureDelivery)document.querySelectorAll('[data-action="send-order"]').forEach(button=>{button.disabled=true;});
     };
     tick();const timer=setInterval(tick,1000);root.addEventListener?.('pagehide',()=>clearInterval(timer),{once:true});
   };
