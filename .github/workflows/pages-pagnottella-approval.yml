@@ -13,7 +13,7 @@ concurrency:
 jobs:
   verify-and-publish:
     name: Verify and publish isolated Pagnottella preview
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout approval branch
         uses: actions/checkout@v4
