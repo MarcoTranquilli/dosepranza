@@ -4,6 +4,7 @@ import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/ru
 import {doc,setDoc,updateDoc,getDoc,deleteDoc,serverTimestamp} from 'firebase/firestore';
 const env=await initializeTestEnvironment({projectId:'demo-dose-drafts',firestore:{host:'127.0.0.1',port:8089,rules:readFileSync('FIRESTORE_RULES_ENTERPRISE.txt','utf8')}});
 after(()=>env.cleanup());
+await env.clearFirestore();
 const user=env.authenticatedContext('user_123',{email:'user@dos.design',email_verified:true}).firestore();
 const other=env.authenticatedContext('user_456',{email:'other@dos.design',email_verified:true}).firestore();
 const path='drafts/russo_user_123_2026-10-20';

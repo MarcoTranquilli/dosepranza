@@ -101,3 +101,21 @@ exports.adminAnalyticsDigest = onSchedule({
     throw new Error('admin_digest_failed');
   }
 });
+
+// Scheduled orders are created by the server, never by a client-supplied confirmation.
+const {onCall, HttpsError} = require('firebase-functions/v2/https');
+const {createScheduledOrder} = require('./russo-scheduled-orders');
+exports.createRussoScheduledOrder = onCall({region:'europe-west1',maxInstances:3}, async request => {
+  if (!getApps().length) initializeApp();
+  try {
+    return await createScheduledOrder({db:getFirestore(),request,serverTimestamp:()=>FieldValue.serverTimestamp()});
+  } catch (error) {
+    const code=['permission-denied','invalid-argument','already-exists','failed-precondition'].includes(error.code)?error.code:'internal';
+    throw new HttpsError(code, code==='failed-precondition'?'Data non servita da Alimentari Russo.':'Prenotazione non completata. Verifica data e carrello.');
+  }
+});
+exports.russoScheduledThreshold = onCall({region:'europe-west1',maxInstances:3},async request=>{
+  if (!getApps().length) initializeApp();
+  try {return await require('./russo-scheduled-orders').readThreshold({db:getFirestore(),auth:request.auth});}
+  catch(error){throw new HttpsError(error.code==='permission-denied'?'permission-denied':'unavailable','Riepilogo collettivo non disponibile.');}
+});

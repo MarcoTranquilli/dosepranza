@@ -21,3 +21,53 @@ test('UAT Utente standard: ordine + frige WIP', async ({ page }) => {
   await expect(page.locator('#toast')).toBeVisible();
   await expect(page.locator('#daily-summary-inline')).toContainText('Il tuo riepilogo oggi');
 });
+
+test('Russo: future delivery at 16:00 saves reservation without opening payment', async ({page}) => {
+  await page.clock.install({time:new Date('2026-12-02T15:00:00Z')});
+  await page.route('**/*?clock=*',route=>route.fulfill({status:200,headers:{Date:new Date('2026-12-02T15:00:00Z').toUTCString()}}));
+  await page.addInitScript(()=>{
+    (window as any).__DOSE_E2E_SAVE_ORDER__=async(payload:any)=>{(window as any).__reservation=payload;return {id:'scheduled-test'};};
+  });
+  await page.goto(legacyRussoAppUrl);
+  await page.locator('#russo-delivery-date').fill('2026-12-03');
+  await page.locator('#russo-delivery-date').dispatchEvent('change');
+  await page.click('#btn-menu');
+  await page.locator('#menu-view [data-action="add-std"]:not([disabled])').first().click();
+  await page.click('#btn-cart');
+  await expect(page.locator('#russo-schedule-info')).toContainText('Non pagare ora');
+  await expect(page.locator('[data-russo-immediate-payment-info]:visible')).toHaveCount(0);
+  await expect(page.locator('#russo-satispay-actions a')).toHaveCount(0);
+  await page.locator('[data-action="send-order"]').click();
+  await page.locator('#order-send-check').check();
+  await page.locator('#order-send-submit').click();
+  await expect(page.locator('#russo-payment-status')).toContainText('non pagare ora');
+  expect(await page.evaluate(()=>(window as any).__reservation.scheduledDate)).toBe('2026-12-03');
+  expect(await page.evaluate(()=>(window as any).__DOSE_E2E_PAYMENT_URL__)).toBeUndefined();
+  await expect(page.locator('#russo-satispay-actions a')).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+for (const [time, confirmed, payable] of [
+  ['2026-12-03T08:55:00Z',true,false],
+  ['2026-12-03T09:35:00Z',false,false],
+  ['2026-12-03T09:35:00Z',true,true]
+] as const) test(`Russo scheduled receipt: ${time}, confirmed=${confirmed}`,async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.clock.install({time:new Date(time)});
+  await page.route('**/*?clock=*',route=>route.fulfill({status:200,headers:{Date:new Date(time).toUTCString()}}));
+  await page.addInitScript(({confirmed})=>{
+    localStorage.setItem('dose_e2e_my_orders',JSON.stringify([{
+      id:'scheduled-receipt',uid:'user-e2e',email:'mario.rossi@dos.design',user:'Mario Rossi',supplierId:'russo',
+      createdAt:'2026-12-02T15:00:00Z',isScheduled:true,scheduledDate:'2026-12-03',
+      confirmationStatus:confirmed?'CONFIRMED':undefined,confirmationBatchId:confirmed?'2026-12-03_russo':undefined,
+      scheduledBatchProcessed:confirmed,status:confirmed?'confirmed':'scheduled',orderStatus:confirmed?'submitted':'scheduled',
+      paymentStatus:confirmed?'pending':'deferred',total:7,items:[{name:'Panino',price:7}]
+    }]));
+  },{confirmed});
+  await page.goto(legacyRussoAppUrl);
+  await page.click('#btn-cart');
+  await expect(page.locator('#russo-scheduled-orders')).toContainText('2026-12-03');
+  await expect(page.locator('#russo-scheduled-orders a[href*="satispay"]')).toHaveCount(payable?1:0);
+  if(payable)await expect(page.locator('#russo-scheduled-orders a')).toHaveAttribute('href',/amount=700$/);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
