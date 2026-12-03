@@ -436,6 +436,8 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
                 };
             });
         const resetOrdersSubscription = () => {
+            state.refreshOperationalOrders = null;
+            state.russoOrdersSnapshot = [];
             if(typeof state.subs.orders === 'function') {
                 try { state.subs.orders(); } catch(e) {}
             }
@@ -551,7 +553,30 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
             localStorage.setItem('dose_disabled_products', JSON.stringify(Array.from(state.disabledProducts)));
         };
 
-        const isOrderWindowOpen = () => {
+        const scheduleNow = () => new Date(window.DoseClock?.now() ?? Date.now());
+        const deliverySelection = () => {
+            const scheduler = window.DoseRussoScheduling;
+            const day = document.getElementById('russo-delivery-date')?.value || scheduler?.clock(scheduleNow()).day;
+            return scheduler?.validateDeliveryDate(day, scheduleNow()) || {valid:false};
+        };
+        function refreshDeliverySelection() {
+            const input = document.getElementById('russo-delivery-date');
+            if(!input || !window.DoseRussoScheduling) return;
+            input.min = window.DoseRussoScheduling.clock(scheduleNow()).day;
+            if(!input.value) input.value = state.pendingOrder?.isScheduled ? state.pendingOrder.scheduledDate : input.min;
+            input.setCustomValidity(deliverySelection().valid ? '' : 'Scegli una data lavorativa valida.');
+            const selected = deliverySelection();
+            document.querySelectorAll("[data-russo-immediate-payment-info]").forEach(el=>{el.hidden=!!selected.isScheduled;});
+            const text = document.getElementById('russo-schedule-info');
+            if(text) text.textContent = !selected.valid ? 'Seleziona un giorno futuro dal lunedì al venerdì. Per oggi gli ordini chiudono alle 10:30.' : selected.isScheduled
+                ? 'Ordine Programmato per il '+selected.scheduledDate.split('-').reverse().join('/')+": la soglia minima giornaliera resta valida. Non pagare ora: riceverai l'email di conferma il giorno stesso dopo le 10:30, poi potrai saldare."
+                : 'Consegna oggi: conferma entro le 10:30.';
+            for(const button of document.querySelectorAll('[data-action="send-order"]')) {
+                button.textContent = selected.isScheduled ? 'Prenota senza pagare' : 'Conferma ordine';
+                button.disabled = !!state.orderSubmitting || (!isLocalE2E && !selected.valid);
+            }
+        }
+        const isTodayOrderWindowOpen = () => {
             if(isLocalE2E) return true;
             const now = new Date(window.DoseClock?.now() ?? Date.now());
             const parts = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Rome', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(now);
@@ -560,10 +585,16 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
             return h < ORDER_CUTOFF.hour || (h === ORDER_CUTOFF.hour && m < ORDER_CUTOFF.minute);
         };
 
+        const isOrderWindowOpen = () => {
+            const selected=deliverySelection();
+            if(selected.valid && selected.isScheduled) return true;
+            if(isLocalE2E)return true;
+            return selected.valid && isTodayOrderWindowOpen();
+        };
         const ensureOrderWindow = () => {
             if(isLocalE2E) return true;
             if(isOrderWindowOpen()) return true;
-            window.toast("Ordini chiusi dopo le 10:30. Usa Fridge.");
+            window.toast("Ordini per oggi chiusi alle 10:30. Puoi scegliere una data futura per prenotare.");
             return false;
         };
 
@@ -579,12 +610,6 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
             if(v === 'frige' && !(isAdmin() || isRistoratore() || isFacility())) {
                 window.toast("Accesso non autorizzato");
                 return;
-            }
-            if(!isLocalE2E && (v === 'menu' || v === 'custom' || v === 'cart') && !isOrderWindowOpen()) {
-                window.toast("Ordini chiusi dopo le 10:30. Usa Fridge.");
-                if(isAdmin() || isRistoratore() || isFacility()) {
-                    v = 'frige';
-                }
             }
             state.currentView = v;
             document.querySelectorAll('.view').forEach(e => e.classList.remove('active'));
@@ -1152,13 +1177,18 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
         };
 
         window.sendOrder = async () => {
+            if(state.orderSubmitting) return;
             if(!state.user) return document.getElementById('user-modal').classList.remove('hidden');
             if(!requireSuiteGoogleSession()) return;
             if(!ensureOrderWindow()) return;
             if(!state.cart.length) return window.toast("Carrello vuoto");
             const total = state.cart.reduce((s,i)=>s+i.price, 0);
             if(total <= 0) return window.toast("Totale non valido");
+            const selected = deliverySelection();
             openSendConfirm({
+                isScheduled: !!selected.isScheduled,
+                scheduledDate: selected.scheduledDate,
+                requestId: globalThis.crypto.randomUUID(),
                 items: state.cart.slice(),
                 total,
                 allergies: document.getElementById('allergies-input').value,
@@ -1276,6 +1306,9 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
                 window.toast("Inviato!");
                 return;
             }
+            const heading=modal.querySelector('h3'), intro=modal.querySelector('h3 + p');
+            if(heading) heading.textContent=payload.isScheduled ? 'Conferma prenotazione' : 'Invio in revisione';
+            if(intro) intro.textContent=payload.isScheduled ? 'Prenotazione senza pagamento: attendi la conferma della soglia il giorno di consegna.' : 'Controlla il riepilogo prima di procedere.';
             box.innerHTML = buildSendSummaryHtml(payload.items);
             if(totalEl) totalEl.textContent = formatCurrency(payload.total);
             if(countEl) countEl.textContent = `${payload.items.length} prodotti`;
@@ -1284,16 +1317,19 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
                 if(payload.allergies && payload.allergies.trim().length > 0) notes.push(`Note: ${esc(payload.allergies.trim())}`);
                 notesEl.innerHTML = notes.length ? notes.map(n => `<div>${n}</div>`).join('') : '';
             }
+            if(payload.isScheduled && notesEl) notesEl.textContent = 'Prenotazione per '+payload.scheduledDate+': pagamento solo dopo conferma della soglia il giorno stesso dopo le 10:30.';
+            submit.textContent = payload.isScheduled ? 'Prenota senza pagare' : 'Invia ordine';
             check.checked = false;
             submit.disabled = true;
             modal.classList.remove('hidden');
         }
 
         function closeSendConfirm() {
+            if(state.orderSubmitting && !russoOrderSaved) return;
             const modal = document.getElementById('order-send-modal');
             if(modal) modal.classList.add('hidden');
             state.pendingOrder = null;
-            sessionStorage.removeItem(RUSSO_PENDING_CHECKOUT_KEY);
+            try { sessionStorage.removeItem(RUSSO_PENDING_CHECKOUT_KEY); } catch (_) {}
         }
 
         function preserveCheckoutForGoogleRedirect() {
@@ -1352,6 +1388,12 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
                 return window.__DOSE_E2E_SAVE_ORDER__(payload);
             }
             const authenticatedUser = await resolveOrderAuthUser();
+            if(payload.isScheduled) {
+                const sdk = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js');
+                const call = sdk.httpsCallable(sdk.getFunctions(auth_fb.app, 'europe-west1'), 'createRussoScheduledOrder');
+                return (await call(payload)).data;
+            }
+            if(!isTodayOrderWindowOpen()) throw Object.assign(new Error("Ordini chiusi alle 10:30"), {code:"order/cutoff"});
             const order = {
                 user: authenticatedUser.displayName || state.user.name,
                 email: normalizeEmail(authenticatedUser.email || state.user.email),
@@ -1384,6 +1426,10 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
 
         const orderSaveErrorMessage = error => {
             const code = String(error?.code || '');
+            if(code === 'functions/failed-precondition') return 'La data scelta non è servita da Russo. Scegli un altro giorno: il carrello resta intatto.';
+            if(code === 'functions/invalid-argument') return 'Data o importi non validi. Controlla la prenotazione prima di riprovare.';
+            if(code === 'functions/permission-denied') return 'Accedi con un account Google aziendale verificato per prenotare.';
+            if(code === 'order/cutoff') return 'Ordini chiusi alle 10:30. Il carrello resta consultabile; nessun pagamento avviato.';
             if(code === 'auth/account-not-authorized') return 'Usa il tuo account Google aziendale @dos.design per inviare l\'ordine.';
             if(['auth/session-missing', 'auth/provider-mismatch'].includes(code)) {
                 return 'La sessione Google deve essere riconfermata. Il carrello resta intatto.';
@@ -1396,6 +1442,7 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
 
         async function confirmSendOrder() {
             if(!state.pendingOrder || state.orderSubmitting) return;
+            if(state.pendingOrder.isScheduled) return confirmScheduledOrder();
             const check = document.getElementById('order-send-check');
             if(check && !check.checked) return window.toast("Conferma l'invio");
             const payload = state.pendingOrder;
@@ -1455,7 +1502,52 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
             }
         }
 
+        async function confirmScheduledOrder() {
+            if(!state.pendingOrder?.isScheduled || state.orderSubmitting) return;
+            const payload=state.pendingOrder;
+            const valid=window.DoseRussoScheduling?.validateDeliveryDate(payload.scheduledDate,scheduleNow());
+            if(!valid?.valid || !valid.isScheduled) return window.toast('Seleziona nuovamente una data futura valida.');
+            const check=document.getElementById('order-send-check');
+            if(!check?.checked) return window.toast("Conferma l'invio");
+            const submit=document.getElementById('order-send-submit');
+            const errorBox=document.getElementById('order-send-error');
+            let savedOrderId=null;
+            state.orderSubmitting=true;
+            if(errorBox){errorBox.textContent='';errorBox.classList.add('hidden');}
+            if(submit){submit.disabled=true;submit.textContent='Prenotazione in corso…';}
+            try {
+                if(window.DoseStock?.confirmed && window.DosePranzaSatispayStock.reconcileCartWithStock(payload.items,window.DoseStock.state).removedItems.length) throw new Error('Un articolo è esaurito: aggiorna il carrello.');
+                russoOrderSending=true;
+                const result=await createRussoOrder(payload);
+                savedOrderId=result.id;
+                russoOrderSaved=true;
+                state.pendingOrder=null;
+                state.cart=[];
+                try { dailyRussoCart?.clear(); } catch (_) { console.warn('russo_draft_cleanup_failed'); }
+                try { sessionStorage.removeItem(RUSSO_PENDING_CHECKOUT_KEY); } catch (_) {}
+                try { Promise.resolve(window.DoseCartSync?.confirm('russo')).catch(()=>console.warn('russo_draft_confirmation_failed')); } catch (_) {}
+                const count=document.getElementById('cart-count');if(count)count.textContent='0';
+                closeSendConfirm();
+                renderCart();
+                showOrderConfirm(buildOrderConfirmSummary(result.id,payload.items,payload.total));
+                const status=document.getElementById('russo-payment-status');
+                if(status)status.textContent='Programmato per '+payload.scheduledDate+': non pagare ora. Attendi la conferma della soglia dopo le 10:30 del giorno di consegna.';
+                window.toast('Prenotazione registrata: '+result.id);
+                syncMyOrders();
+            } catch(error) {
+                if(savedOrderId){window.toast('Prenotazione registrata: '+savedOrderId+'. Non pagare ora e non reinviare.');return;}
+                const message=orderSaveErrorMessage(error);
+                if(errorBox){errorBox.textContent=message;errorBox.classList.remove('hidden');}
+                window.toast(message);
+            } finally {
+                russoOrderSending=false;
+                state.orderSubmitting=false;
+                if(submit){submit.textContent='Prenota senza pagare';submit.disabled=!state.pendingOrder || !check?.checked;}
+            }
+        }
+
         function showOrderConfirm(summary) {
+            const status=document.getElementById('russo-payment-status');if(status)status.textContent='';
             const modal = document.getElementById('order-confirm-modal');
             const box = document.getElementById('order-confirm-summary');
             box.innerHTML = summary.summaryHtml;
@@ -2128,7 +2220,10 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
         }
 
         function renderCart() {
-            window.DoseSatispayUI?.mount(document.getElementById('russo-satispay-actions'),Math.round(state.cart.reduce((sum,item)=>sum+item.price,0)*100));
+            const paymentHost=document.getElementById('russo-satispay-actions');
+            const scheduled=deliverySelection().isScheduled===true;
+            if(paymentHost){paymentHost.hidden=scheduled;if(scheduled)paymentHost.replaceChildren();}
+            if(!scheduled)window.DoseSatispayUI?.mount(paymentHost,Math.round(state.cart.reduce((sum,item)=>sum+item.price,0)*100));
             window.DoseRussoUsual?.refresh();
             const dock = document.getElementById('russo-cart-dock-summary');
             if (dock) dock.textContent = state.cart.length + ' articoli · ' + formatCurrency(state.cart.reduce((sum, item) => sum + item.price, 0));
@@ -2245,10 +2340,26 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
             const el = document.getElementById('my-order-status');
             if(!el) return;
             if(!state.user) {
+                document.getElementById('russo-scheduled-orders')?.replaceChildren();
                 el.innerHTML = `<div class="text-[11px] text-gray-500 font-bold">Accedi per vedere lo stato del tuo ordine.</div>`;
                 return;
             }
-            const orders = (state.myOrders || []).filter(isValidOrder);
+            let reservations=document.getElementById('russo-scheduled-orders');
+            if(!reservations){reservations=document.createElement('section');reservations.id='russo-scheduled-orders';el.after(reservations);}
+            reservations.replaceChildren();
+            for(const order of (state.myOrders || []).filter(o=>o.supplierId==='russo' && o.isScheduled === true)) {
+                const card=document.createElement('article');card.className='card p-4 mb-4';
+                const info=document.createElement('p');
+                const denied=order.confirmationStatus==='NOT_CONFIRMED'||order.status==='cancelled';
+                info.textContent='Programmato per '+order.scheduledDate+' · '+formatCurrency(order.total)+' · '+(denied?'Non confermato / annullato':order.confirmationStatus==='CONFIRMED'?'Confermato':'Pagamento dopo conferma ore 10:30')+' · Codice '+order.id;
+                card.append(info);
+                const detail=document.createElement('p');detail.textContent=(order.items||[]).map(i=>i.name+(i.details?' ('+i.details+')':'')).join(' · ');card.append(detail);
+                if(window.DoseRussoScheduling?.canPayScheduled(order,null,scheduleNow())) {
+                    const host=document.createElement('div');host.dataset.satispayRecipient=document.getElementById('russo-satispay-actions')?.dataset.satispayRecipient || '';card.append(host);window.DoseSatispayUI?.mount(host,Math.round(order.total*100));
+                }
+                reservations.append(card);
+            }
+            const orders = (state.myOrders || []).filter(isValidOrder).filter(o=>o.supplierId==='russo' && !o.isScheduled);
             if(!orders.length) {
                 el.innerHTML = `<div class="text-[11px] text-gray-500 font-bold">Nessun ordine inviato oggi.</div>`;
                 return;
@@ -2538,11 +2649,12 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
             if(state.subs.orders) return;
             const now = new Date(); now.setHours(0,0,0,0);
             const applyOrdersSnapshot = (orders) => {
+                state.russoOrdersSnapshot = orders;
                 let totalG = 0;
                 const rawToday = (orders || [])
                     .map((order, index) => normalizeFixtureOrder(order, `order-${index + 1}`))
                     .filter(o => o.supplierId === 'russo')
-                    .filter(o => o.createdAt && o.createdAt.toDate() >= now)
+                    .filter(o => o.isScheduled ? window.DoseRussoScheduling?.isOperational(o,window.DoseRussoScheduling.clock(scheduleNow()).day,scheduleNow()) : o.createdAt && o.createdAt.toDate() >= now)
                     ;
                 state.ordersRawToday = rawToday;
                 state.ordersToday = rawToday.filter(isValidOrder);
@@ -2600,6 +2712,7 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
                 updateInvalidOrdersUI();
                 autoVoidInvalidOrders();
             };
+            state.refreshOperationalOrders = () => applyOrdersSnapshot(state.russoOrdersSnapshot || []);
             if(isLocalE2E) window.__DOSE_E2E_APPLY_ORDERS__ = applyOrdersSnapshot;
             if(isLocalE2E) {
                 applyOrdersSnapshot(getE2EOrdersFixture() || []);
@@ -4190,6 +4303,11 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
         });
 
         const init = () => {
+            refreshDeliverySelection();
+            const deliveryDate = document.getElementById('russo-delivery-date');
+            if(deliveryDate) deliveryDate.addEventListener('change',()=>{refreshDeliverySelection();renderMenu();renderCart();});
+            document.getElementById('russo-delivery-today')?.addEventListener('click',()=>{deliveryDate.value=window.DoseRussoScheduling.clock(scheduleNow()).day;deliveryDate.dispatchEvent(new Event('change'));});
+            setInterval(()=>{refreshDeliverySelection();if(state.user)renderMyOrderStatus();state.refreshOperationalOrders?.();},15000);
             if(isProductionSuiteEntry() && !isLocalE2E) {
                 document.querySelectorAll('[data-manual-auth]').forEach(element => element.classList.add('hidden'));
             }

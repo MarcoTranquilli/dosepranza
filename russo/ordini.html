@@ -312,6 +312,7 @@
 <script src="../shared/satispay-and-stock.js?v=20261113-v211"></script>
 <script src="../shared/satispay-ui.js?v=20261113-v211"></script>
 <script defer src="../shared/supplier-stock.js?v=20261113-v211"></script>
+<script src="../shared/russo-scheduling.js?v=20261202-scheduled"></script>
 </head>
 <body class="supplier-dashboard supplier-dashboard--russo">
 <div id="supplier-browser-warning" class="supplier-browser-warning" role="alert" hidden></div>
@@ -457,6 +458,7 @@
     }
 
     function getOrderDay(o) {
+      if(o.isScheduled === true) return o.scheduledDate;
       if (o.day && typeof o.day === 'string') return o.day;
       if (o.createdAt) {
         let d = null;
@@ -482,7 +484,7 @@
 
     function renderView() {
       const selectedDay = el('order-date').value;
-      const filtered = currentOrders.filter(o => getOrderDay(o) === selectedDay);
+      const filtered = currentOrders.filter(o => getOrderDay(o) === selectedDay && (!o.isScheduled || window.DoseRussoScheduling.isOperational(o,selectedDay)));
 
       // KPI
       let totalPieces = 0;
@@ -555,6 +557,8 @@
       window.dispatchEvent(new CustomEvent('dosepranza:orders-rendered', { detail: kdsPayload }));
     }
 
+    setInterval(()=>{if(currentOrders.length)renderView();},15000);
+
     function startFirestoreListener() {
       if (unsubscribeOrders) unsubscribeOrders();
       // Query con filtro supplierId == 'russo' (conforme alla regola isRussoOrder)
@@ -615,7 +619,7 @@
     // Funzione Copia WhatsApp
     el('btn-copy-wa').addEventListener('click', () => {
       const selectedDay = el('order-date').value;
-      const filtered = currentOrders.filter(o => getOrderDay(o) === selectedDay);
+      const filtered = currentOrders.filter(o => getOrderDay(o) === selectedDay && (!o.isScheduled || window.DoseRussoScheduling.isOperational(o,selectedDay)));
       if (filtered.length === 0) {
         alert("Nessun ordine da copiare per questa data.");
         return;
