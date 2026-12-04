@@ -107,12 +107,18 @@ test('Russo favorites redesign preserves empty slots, rename and delete at 390px
   await expect(panel).toBeVisible();
   await expect(panel.locator('.dose-saved-spaces > div')).toHaveCount(3);
   await expect(panel.locator('.dose-saved-count')).toHaveText('0 / 3');
+  await panel.screenshot({path:'output/russo-favorites-mobile-empty.png'});
   await page.evaluate(()=>{
     const w=window as any,p=w.DoseCustomerCatalog.list().find((p:any)=>p.available);
     w.DosePreferences.saveFavorite(w.DoseSupplierAccess.getStoredUser().uid,'russo',{items:[{...p,quantity:1}],notes:''},'Il classico');
     w.DoseUX.refresh();
   });
   await expect(panel.locator('.dose-favorite-slot')).toHaveCount(1);
+  await panel.screenshot({path:'output/russo-favorites-mobile-saved.png'});
+  await page.setViewportSize({width:1280,height:900});
+  await panel.screenshot({path:'output/russo-favorites-desktop-saved.png'});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.setViewportSize({width:390,height:844});
   await expect(panel.locator('.dose-saved-spaces > div')).toHaveCount(2);
   await panel.getByRole('textbox').fill('Pranzo del venerdì');
   await panel.getByRole('button',{name:'Rinomina',exact:true}).click();

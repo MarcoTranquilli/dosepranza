@@ -1,6 +1,6 @@
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut, signInAnonymously, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, serverTimestamp, query, orderBy, getDocs, runTransaction, doc, where, limit, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { getFirestore, collection, onSnapshot, addDoc, serverTimestamp, query, orderBy, getDocs, runTransaction, doc, where, limit, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // --- DATABASE PRODOTTI COMPLETO ---
         const DIETS_CONFIG = { "carne/pesce": "🥩 Carne/Pesce", "vegetariano": "🧀 Vegetariano", "vegano": "🌱 Vegano" };
@@ -314,27 +314,11 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
         const firebaseConfig = { apiKey: "AIzaSyCQJsNbgaR89gF_1vLe6H4DPboOhQvm9nI", authDomain: "app-ordini-pranzo-alimentari.firebaseapp.com", projectId: "app-ordini-pranzo-alimentari", storageBucket: "app-ordini-pranzo-alimentari.appspot.com", messagingSenderId: "553169964686", appId: "1:553169964686:web:7f8ca6f32a301949e4c3df" };
         const app_fb = getApps().find(candidate => candidate.name === '[DEFAULT]') || initializeApp(firebaseConfig);
         const auth_fb = getAuth(app_fb);
-        setPersistence(auth_fb, browserLocalPersistence).catch((e) => console.warn('auth persistence setup failed', e));
+        await setPersistence(auth_fb, browserLocalPersistence).catch((e) => console.warn('auth persistence setup failed', e));
+        // Restore the persisted Google user before considering anonymous sign-in.
+        await auth_fb.authStateReady();
         if(!window.auth_fb) window.auth_fb = auth_fb;
-        const purgeLegacyFirestorePersistence = async () => {
-            if(!window.indexedDB?.databases) return;
-            try {
-                const databases = await window.indexedDB.databases();
-                await Promise.all((databases || [])
-                    .map(entry => entry?.name || '')
-                    .filter(name => name.startsWith('firestore/'))
-                    .map(name => new Promise(resolve => {
-                        const request = window.indexedDB.deleteDatabase(name);
-                        request.onsuccess = () => resolve();
-                        request.onerror = () => resolve();
-                        request.onblocked = () => resolve();
-                    })));
-            } catch(e) {
-                console.warn('legacy Firestore cache cleanup skipped');
-            }
-        };
-        await purgeLegacyFirestorePersistence();
-        const db_fb = initializeFirestore(app_fb, { experimentalForceLongPolling: true, localCache: memoryLocalCache() });
+        const db_fb = getFirestore(app_fb);
         window.DoseRussoStockDatabase = db_fb;
         window.dispatchEvent(new Event('dose-russo-db-ready'));
         const ordersCol = collection(db_fb, "orders");
@@ -929,9 +913,7 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
             })();
             const email = state.user?.email || cached?.email || '-';
             const role = state.user ? state.role : 'non autenticato';
-            const resolvedRole = state.user
-                ? (window.DoseSupplierAccess?.roleForEmail?.(email) || role)
-                : role;
+            const resolvedRole = role;
             const roleCopy = state.user
                 ? (window.DoseSupplierAccess?.roleLabel?.(resolvedRole) || resolvedRole)
                 : 'Non autenticato';
@@ -953,7 +935,7 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
                         hint.textContent = 'Verifica Google richiesta: accedi con Google per attivare i permessi staff.';
                     } else if(isMappedStaffEmail(email) && !['claims','email-map-google','email-map-fallback'].includes(state.authzSource)) {
                         googleBtn.classList.add('hidden');
-                        hint.textContent = 'Account staff non ancora riconosciuto correttamente.';
+                        hint.textContent = 'Verifica della sessione Google in corso. Se non termina, accedi nuovamente.';
                     } else {
                         googleBtn.classList.add('hidden');
                         hint.textContent = 'Accesso standard: alcune funzioni sono riservate.';
@@ -2166,6 +2148,7 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
         // --- INTERNAL LOGIC ---
         function renderMenu() {
             window.DoseRussoUsual?.refresh();
+            window.DoseUX?.refresh();
             const requestedTag=document.querySelector('.dose-food-filters')?.dataset.activeTag || foodTag;
             foodTag=Object.hasOwn(window.DosePreferences?.labels || {},requestedTag)?requestedTag:'all';
             const orderOpen = isOrderWindowOpen();
@@ -2223,6 +2206,7 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
         }
 
         function renderCart() {
+            window.DoseUX?.refresh();
             const paymentHost=document.getElementById('russo-satispay-actions');
             const scheduled=deliverySelection().isScheduled===true;
             if(paymentHost){paymentHost.hidden=scheduled;if(scheduled)paymentHost.replaceChildren();}
@@ -4313,9 +4297,6 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
             setInterval(()=>{refreshDeliverySelection();if(state.user)renderMyOrderStatus();state.refreshOperationalOrders?.();},15000);
             if(isProductionSuiteEntry() && !isLocalE2E) {
                 document.querySelectorAll('[data-manual-auth]').forEach(element => element.classList.add('hidden'));
-            }
-            if(!auth_fb.currentUser && !isProductionSuiteEntry()) {
-                signInAnonymously(auth_fb).catch(() => {});
             }
             state.menuData = Object.entries(RAW_MENU).flatMap(([cat, items]) => items.map((it, idx) => ({ ...it, cat, id: cat.replace(/\s/g,'')+idx })));
             loadDisabledProducts();
