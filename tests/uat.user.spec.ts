@@ -71,3 +71,54 @@ for (const [time, confirmed, payable] of [
   if(payable)await expect(page.locator('#russo-scheduled-orders a')).toHaveAttribute('href',/amount=700$/);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('Russo dietary pills filter real catalogue, toggle off and combine with search',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(legacyRussoAppUrl);
+  await page.click('#btn-menu');
+  const cards=page.locator('#menu-container [data-food-tags]');
+  await expect(cards.first()).toBeVisible();
+  const all=await cards.count();
+  for(const tag of ['veg','lactose-free','hot','light']){
+    const expected=await page.evaluate(tag=>(window as any).DoseCustomerCatalog.list().filter((p:any)=>(window as any).DosePreferences.matches(p,tag)).length,tag);
+    const pill=page.locator(`.dose-food-filters [data-tag="${tag}"]`);
+    await pill.click();await expect(pill).toHaveAttribute('aria-pressed','true');
+    await expect(cards).toHaveCount(expected);
+    await expect(page.locator('#russo-filter-status')).toContainText(`${expected} prodotti`);
+    expect(await cards.evaluateAll((els,tag)=>els.every(e=>e.getAttribute('data-food-tags')?.split(' ').includes(tag)),tag)).toBe(true);
+    if(!expected)await expect(page.locator('#menu-container')).toContainText('tag dichiarati');
+    await pill.click();await expect(cards).toHaveCount(all);
+  }
+  await page.locator('.dose-food-filters [data-tag="veg"]').click();
+  await page.locator('#search-input').fill('Lasagna');
+  const expected=await page.evaluate(()=>(window as any).DoseCustomerCatalog.list().filter((p:any)=>p.name.toLowerCase().includes('lasagna')&&(window as any).DosePreferences.matches(p,'veg')).length);
+  await expect(cards).toHaveCount(expected);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.locator('.russo-delivery').screenshot({path:'output/russo-delivery-mobile.png'});
+  await page.setViewportSize({width:1280,height:900});
+  await page.locator('.russo-delivery').screenshot({path:'output/russo-delivery-desktop.png'});
+});
+
+test('Russo favorites redesign preserves empty slots, rename and delete at 390px',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(legacyRussoAppUrl);
+  await page.click('#btn-menu');
+  const panel=page.locator('.dose-saved-meals');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('.dose-saved-spaces > div')).toHaveCount(3);
+  await expect(panel.locator('.dose-saved-count')).toHaveText('0 / 3');
+  await page.evaluate(()=>{
+    const w=window as any,p=w.DoseCustomerCatalog.list().find((p:any)=>p.available);
+    w.DosePreferences.saveFavorite(w.DoseSupplierAccess.getStoredUser().uid,'russo',{items:[{...p,quantity:1}],notes:''},'Il classico');
+    w.DoseUX.refresh();
+  });
+  await expect(panel.locator('.dose-favorite-slot')).toHaveCount(1);
+  await expect(panel.locator('.dose-saved-spaces > div')).toHaveCount(2);
+  await panel.getByRole('textbox').fill('Pranzo del venerdì');
+  await panel.getByRole('button',{name:'Rinomina',exact:true}).click();
+  await expect(panel.getByRole('textbox')).toHaveValue('Pranzo del venerdì');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await panel.getByRole('button',{name:'Elimina',exact:true}).click();
+  await expect(panel.locator('.dose-saved-count')).toHaveText('0 / 3');
+  await expect(panel.locator('.dose-saved-spaces > div')).toHaveCount(3);
+});

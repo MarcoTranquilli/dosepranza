@@ -25,7 +25,7 @@
     <script src="pagnottella-gourmet/order-analytics.js?v=russo-threshold-client-1" defer></script>
     <script src="russo/threshold-status.js?v=20261203-scheduled" defer></script>
 <script src="shared/cart-sync.js?v=drafts-1"></script>
-<link rel="stylesheet" href="shared/user-experience.css?v=20261110-ux1">
+<link rel="stylesheet" href="shared/user-experience.css?v=20261204-russo-ui">
 <script src="shared/user-preferences.js?v=20261111-phase2"></script>
 <script src="shared/cart-feedback.js?v=20261111-ux26"></script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -100,13 +100,11 @@
         </div>
 
         <main>
-            <section class="card p-5 rounded-3xl mb-4" aria-label="Data di consegna Russo">
-              <label for="russo-delivery-date">Consegna Alimentari Russo</label>
-              <input id="russo-delivery-date" type="date" style="min-height:44px;max-width:100%">
-              <button id="russo-delivery-today" type="button" class="btn btn-ghost">Oggi</button>
+            <section class="card russo-delivery" aria-label="Data di consegna Russo">
+              <div class="russo-delivery-heading"><span class="russo-delivery-eyebrow">Alimentari Russo · La tua consegna</span><h2>Quando vuoi riceverlo?</h2><p>Scegli oggi oppure programma il tuo prossimo pranzo.</p></div>
+              <div class="russo-delivery-controls"><div class="russo-delivery-field"><label for="russo-delivery-date">Data di consegna</label><input id="russo-delivery-date" type="date" aria-describedby="russo-schedule-info"></div><button id="russo-delivery-today" type="button" class="btn btn-ghost">Oggi</button></div>
               <p id="russo-schedule-info" role="status" aria-live="polite"></p>
             </section>
-
             <section id="menu-view" class="view active"><aside id="russo-usual" hidden style="padding:16px;border:1px solid var(--border,#ddd);border-radius:16px;margin-bottom:16px"><p id="russo-usual-summary"></p><button id="russo-usual-repeat" type="button" style="min-height:44px">Ripeti questo ordine</button></aside><p id="russo-usual-status" role="status"></p>
                 <div data-russo-immediate-payment-info class="card qr-payment-card p-5 rounded-3xl mb-4 flex items-center gap-4">
                     <img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&amp;data=https%3A%2F%2Fweb.satispay.com%2Fapp%2Fopen%2Fshops%2F986e3af6-8a54-4c3d-9c23-b741ca0f8cc0" class="w-20 h-20 rounded-2xl shadow-sm border border-gray-100" alt="QR pagamento Alimentari Russo">
@@ -915,18 +913,18 @@
     <script type="module" src="sw-killer.js?v=pages-recovery-2"></script>
     <script src="shared/google-login-ui.js?v=20261103-fix1"></script>
     <script src="shared/russo-login-ui.js?v=20261103-fix1"></script>
-    <script type="module" src="app.v20260325.js?v=20261203-scheduled"></script>
+    <script type="module" src="app.v20260325.js?v=20261204-russo-ui"></script>
     <script src="feedback/vendor/html2canvas.min.js?v=feedback-1"></script>
     <script src="feedback/logger.js?v=feedback-1"></script>
     <script src="feedback/diagnostics.js?v=feedback-1"></script>
     <script src="feedback/feedback-widget.js?v=feedback-1"></script>
 
 <script src="shared/russo-workspace.js?v=workspace-1"></script>
-<link rel="stylesheet" href="shared/customer-panel.css?v=20261111-v28">
+<link rel="stylesheet" href="shared/customer-panel.css?v=20261204-russo-ui">
 <script src="shared/customer-core.js?v=20261111-phase2"></script>
 <script src="shared/customer-panel.js?v=workspace-2"></script>
 <script src="shared/russo-usual.js?v=20261110-ux1"></script>
-<script src="shared/user-experience.js?v=20261113-v211"></script>
+<script src="shared/user-experience.js?v=20261204-russo-ui"></script>
 <script src="shared/user-expenses.js?v=20261110-board1"></script>
 <script src="shared/daily-board.js?v=20261110-board1"></script>
 <script src="shared/user-dashboard.js?v=20261110-board1"></script>

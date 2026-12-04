@@ -32,6 +32,7 @@
   const node=(tag,text)=>{const element=document.createElement(tag);if(text!==undefined)element.textContent=text;return element;};
   const button=(text,action)=>{const element=node('button',text);element.type='button';element.addEventListener('click',()=>{try{action();}catch(error){status.textContent=error.message;}});return element;};
   const host=node('section');host.className='dose-ux';host.hidden=true;
+  if(supplier==='russo')host.classList.add('dose-saved-meals');
   const status=node('p');status.className='dose-ux-status';status.setAttribute('role','status');
   const receipts=node('section');receipts.className='dose-ux';receipts.hidden=true;
   const dialog=node('dialog');dialog.className='dose-receipt-dialog';dialog.setAttribute('aria-label','Dettagli ricevuta locale');document.body.append(dialog);
@@ -49,10 +50,20 @@
     if(grid&&!filters){
       filters=node('div');filters.className='dose-food-filters';filters.setAttribute('aria-label','Filtri alimentari');
       for(const [tag,label] of [['all','Tutti'],...Object.entries(P.labels)]) {
-        const pill=button(label,()=>{activeFilter=activeFilter===tag?'all':tag;for(const item of filters.children)item.setAttribute('aria-pressed',String(item.dataset.tag===activeFilter));window.dispatchEvent(new CustomEvent('dose:food-filter',{detail:{supplier,tag:activeFilter}}));});
+        const pill=button(label,()=>{activeFilter=activeFilter===tag?'all':tag;filters.dataset.activeTag=activeFilter;for(const item of filters.children)item.setAttribute('aria-pressed',String(item.dataset.tag===activeFilter));window.dispatchEvent(new CustomEvent('dose:food-filter',{detail:{supplier,tag:activeFilter}}));});
         pill.dataset.tag=tag;pill.setAttribute('aria-pressed',String(tag==='all'));filters.append(pill);
       }
       grid.before(filters);
+      if(supplier==='russo') {
+        const result=node('p',location.protocol==='file:'?'Anteprima non operativa: apri questa pagina tramite il server locale HTTP, non come file.':'Caricamento catalogo: i filtri saranno disponibili appena pronti.');
+        result.id='russo-filter-status';result.className='dose-food-help';result.setAttribute('role','status');result.setAttribute('aria-live','polite');grid.before(result);
+        for(const pill of filters.children)pill.disabled=true;
+        window.addEventListener('dose:russo-menu-rendered',event=>{
+          for(const pill of filters.children)pill.disabled=false;
+          result.textContent=event.detail.count+' prodotti visualizzati'+(event.detail.tag==='all'?'':' · '+P.labels[event.detail.tag]);
+        });
+        window.dispatchEvent(new CustomEvent('dose:food-filter',{detail:{supplier,tag:activeFilter}}));
+      }
       const help=node('p','Tag riferiti alla ricetta base, non alle aggiunte. Nessuna garanzia sulle contaminazioni: verifica le esigenze alimentari con il fornitore.');help.className='dose-food-help';grid.before(help);
     }
     const input=document.getElementById(supplier==='russo'?'allergies-input':'notes');
@@ -87,6 +98,13 @@
     const old=document.getElementById(supplier==='russo'?'russo-usual':'usual-order');if(old&&uid)old.hidden=true;
     const next=JSON.stringify([uid,empty,list]);if(next===signature)return;signature=next;
     host.replaceChildren(node('h2','I miei preferiti'),node('small','Fino a 3 combinazioni personali, salvate su questo browser.'));
+    if(supplier==='russo') {
+      const heading=node('header');heading.className='dose-saved-heading';
+      const title=node('div');title.append(node('span','IL TUO MENU PERSONALE'),node('h2','I miei preferiti'));
+      const count=node('span',`${list.length} / 3`);count.className='dose-saved-count';count.setAttribute('aria-label',`${list.length} combinazioni salvate su 3`);
+      heading.append(title,count);host.replaceChildren(heading);
+      if(!list.length){const guide=node('div');guide.className='dose-saved-guide';guide.append(node('strong','Le tue combinazioni, a portata di pranzo.'),node('p','Componi il carrello e scegli “Salva combinazione nei preferiti”. La prossima volta ti basterà un tocco.'));host.append(guide);}
+    }
     list.forEach((favorite,index)=>{
       const row=node('div');row.className='dose-favorite-slot';const label=node('input');label.value=favorite.label;label.maxLength=60;label.setAttribute('aria-label',`Nome preferito ${index+1}`);
       row.append(label,button('Rinomina',()=>{P.saveFavorite(uid,supplier,favorite,label.value,index);signature='';refresh();}),button('Ripeti',()=>{
@@ -94,7 +112,10 @@
         const message=adapter().repeat(favorite);refresh();status.textContent=message||'Combinazione ripristinata ai prezzi attuali. Verifica prima di inviare.';
       }),button('Elimina',()=>{P.removeFavorite(uid,supplier,index);signature='';refresh();}));host.append(row);
     });
-    for(let i=list.length;i<3;i++)host.append(node('p',`Slot ${i+1} libero: componi il carrello e salva una combinazione.`));
+    if(supplier==='russo') {
+      if(list.length<3){const slots=node('div');slots.className='dose-saved-spaces';slots.setAttribute('aria-label','Spazi disponibili');for(let i=list.length;i<3;i++){const slot=node('div');slot.append(node('span',String(i+1).padStart(2,'0')),node('span','Libero'));slots.append(slot);}host.append(slots);}
+      const privacy=node('small','Solo tuoi, su questo browser. Fino a 3 combinazioni.');privacy.className='dose-saved-privacy';host.append(privacy);
+    } else for(let i=list.length;i<3;i++)host.append(node('p',`Slot ${i+1} libero: componi il carrello e salva una combinazione.`));
     // Status stays visible even when repeating hides the empty-cart panel.
     if(!status.parentNode)host.after(status);
   }
