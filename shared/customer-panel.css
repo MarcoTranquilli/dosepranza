@@ -141,6 +141,15 @@
 .dose-personal-shortcuts > button:hover {
   background-color: #f3f4f6;
 }
+/* Personal shortcuts are not the raised main navigation bar. */
+.russo-editorial .dose-personal-shortcuts {
+  border: 0;
+  border-top: 1px solid var(--border, #e4e4e7);
+  box-shadow: none;
+  background: transparent;
+  padding: 1rem 0 0;
+  min-width: 0;
+}
 .dose-personal > div > p {
   font-size: 0.875rem;
   color: #4b5563;
@@ -166,6 +175,23 @@
 .dose-personal :is(button,select,input,a) { min-height:44px; min-width:44px; }
 .dose-personal :is(button,input,select):focus-visible { outline:2px solid #09090b; outline-offset:3px; }
 body.russo-editorial { --primary:#b45309; --primary-dark:#92400e; --border:#e4e4e7; --surface:#fff; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif; background:#fcfcfc; }
+.russo-editorial .russo-delivery { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:20px 28px; align-items:center; padding:24px; margin-bottom:20px; border-radius:20px; background:linear-gradient(115deg,#fff 60%,#fff7ed); }
+.russo-editorial .russo-delivery:hover { transform:none; }
+.russo-delivery-eyebrow { display:block; font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:#9a3412; margin-bottom:8px; }
+.russo-delivery-heading h2 { margin:0; font-size:clamp(20px,2.4vw,25px); line-height:1.2; letter-spacing:-.025em; }
+.russo-delivery-heading p { margin:8px 0 0; color:#4b5563; font-size:13px; }
+.russo-delivery-controls { display:flex; align-items:flex-end; gap:10px; min-width:0; }
+.russo-delivery-field { display:grid; gap:7px; min-width:0; }
+.russo-delivery-field label { font-size:12px; font-weight:600; color:#4b5563; }
+.russo-delivery-field input { width:100%; min-width:0; min-height:48px; padding:10px 12px; border:1px solid #d4d4d8; border-radius:10px; background:#fff; color:#18181b; font:inherit; font-size:16px; color-scheme:light; }
+.russo-delivery-controls #russo-delivery-today { min-height:48px; padding:10px 16px; border-radius:10px; background:#fff; font-size:12px; }
+.russo-delivery :is(input,button):focus-visible { outline:2px solid #9a3412; outline-offset:3px; }
+.russo-delivery #russo-schedule-info { grid-column:1/-1; margin:0; padding-top:14px; border-top:1px solid #e4e4e7; color:#4b5563; font-size:13px; line-height:1.6; }
+.russo-delivery #russo-schedule-info:empty { display:none; }
+@media(max-width:640px) {
+  .russo-editorial .russo-delivery { grid-template-columns:minmax(0,1fr); padding:20px; gap:18px; }
+  .russo-delivery-field { flex:1; }
+}
 .russo-editorial :is(button,select,input:not([type=checkbox]),a.btn) { min-height:44px; }
 .russo-editorial button { min-width:44px; }
 .russo-editorial .card { border:1px solid var(--border); box-shadow:0 1px 3px #0000000d,0 8px 24px #00000008; }

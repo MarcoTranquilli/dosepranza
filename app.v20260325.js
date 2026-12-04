@@ -2166,6 +2166,8 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
         // --- INTERNAL LOGIC ---
         function renderMenu() {
             window.DoseRussoUsual?.refresh();
+            const requestedTag=document.querySelector('.dose-food-filters')?.dataset.activeTag || foodTag;
+            foodTag=Object.hasOwn(window.DosePreferences?.labels || {},requestedTag)?requestedTag:'all';
             const orderOpen = isOrderWindowOpen();
             const filtered = buildMenuList().filter(i => {
                 const s = i.name.toLowerCase().includes(state.search.toLowerCase());
@@ -2173,8 +2175,9 @@ import { initializeFirestore, memoryLocalCache, collection, onSnapshot, addDoc, 
                 const d = state.diet === 'all' || (i.diet && i.diet.includes(state.diet));
                 return s && c && d && (!window.DosePreferences || window.DosePreferences.matches(i, foodTag));
             });
+            window.dispatchEvent(new CustomEvent('dose:russo-menu-rendered',{detail:{count:filtered.length,tag:foodTag}}));
             if(!filtered.length) {
-                document.getElementById('menu-container').innerHTML = '<p class="dose-food-help">Nessun prodotto con i filtri selezionati. Torna a Tutti per consultare il catalogo.</p>';
+                document.getElementById('menu-container').innerHTML = '<p class="dose-food-help col-span-full">Nessun prodotto con i filtri selezionati e i tag dichiarati nel catalogo. Torna a Tutti o modifica ricerca e categoria.</p>';
                 return;
             }
             let cur = "";
