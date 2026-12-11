@@ -5,7 +5,7 @@ import { legacyRussoAppUrl } from './helpers/routes';
 test('UAT Utente standard: ordine + frige WIP', async ({ page }) => {
   await seedCoreOrders(page);
   await seedUserOrders(page);
-  await page.goto(legacyRussoAppUrl);
+  await page.goto(legacyRussoAppUrl, {waitUntil:'domcontentloaded'});
 
   await page.click('#btn-menu');
   await page.locator('#menu-view [data-action="add-std"]:not([disabled])').first().click();
@@ -28,7 +28,7 @@ test('Russo: future delivery at 16:00 saves reservation without opening payment'
   await page.addInitScript(()=>{
     (window as any).__DOSE_E2E_SAVE_ORDER__=async(payload:any)=>{(window as any).__reservation=payload;return {id:'scheduled-test'};};
   });
-  await page.goto(legacyRussoAppUrl);
+  await page.goto(legacyRussoAppUrl, {waitUntil:'domcontentloaded'});
   await page.locator('#russo-delivery-date').fill('2026-12-03');
   await page.locator('#russo-delivery-date').dispatchEvent('change');
   await page.click('#btn-menu');
@@ -64,7 +64,7 @@ for (const [time, confirmed, payable] of [
       paymentStatus:confirmed?'pending':'deferred',total:7,items:[{name:'Panino',price:7}]
     }]));
   },{confirmed});
-  await page.goto(legacyRussoAppUrl);
+  await page.goto(legacyRussoAppUrl, {waitUntil:'domcontentloaded'});
   await page.click('#btn-cart');
   await expect(page.locator('#russo-scheduled-orders')).toContainText('2026-12-03');
   await expect(page.locator('#russo-scheduled-orders a[href*="satispay"]')).toHaveCount(payable?1:0);
@@ -74,7 +74,7 @@ for (const [time, confirmed, payable] of [
 
 test('Russo dietary pills filter real catalogue, toggle off and combine with search',async({page})=>{
   await page.setViewportSize({width:390,height:844});
-  await page.goto(legacyRussoAppUrl);
+  await page.goto(legacyRussoAppUrl, {waitUntil:'domcontentloaded'});
   await page.click('#btn-menu');
   const cards=page.locator('#menu-container [data-food-tags]');
   await expect(cards.first()).toBeVisible();
@@ -101,7 +101,7 @@ test('Russo dietary pills filter real catalogue, toggle off and combine with sea
 
 test('Russo favorites redesign preserves empty slots, rename and delete at 390px',async({page})=>{
   await page.setViewportSize({width:390,height:844});
-  await page.goto(legacyRussoAppUrl);
+  await page.goto(legacyRussoAppUrl, {waitUntil:'domcontentloaded'});
   await page.click('#btn-menu');
   const panel=page.locator('.dose-saved-meals');
   await expect(panel).toBeVisible();

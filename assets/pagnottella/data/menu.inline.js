@@ -3267,11 +3267,11 @@ window.__PAGNOTTELLA_MENU__ = {
     }
   ],
   "copy": {
-    "delivery": "Ordini e pagamenti entro le 11:00, consegna gratuita alle 12:30",
+    "delivery": "Sempre ordinabile; entro le 11:00 per la consegna gratuita entro le 13:00",
     "brand": "La Pagnottella Gourmet",
     "powered": "DOSepranza",
     "eyebrow": "Punto vendita Quintino Sella",
-    "headline": "Panini e insalate gourmet, con sconto estivo e consegna gratuita in pausa pranzo.",
+    "headline": "Panini e insalate gourmet, con consegna gratuita in pausa pranzo.",
     "subheadline": "Catalogo ufficiale basato su sito, volantino del punto vendita e listino ingredienti aggiuntivi."
   },
   "docs": [
@@ -3619,20 +3619,12 @@ window.__PAGNOTTELLA_MENU__ = {
   ],
   "highlights": [
     {
-      "label": "Cutoff operativo",
-      "value": "ordine e pagamento entro le 11:00"
-    },
-    {
-      "label": "Promo estate",
-      "value": "-20% fino al 30 agosto"
+      "label": "Orario consigliato",
+      "value": "Entro le 11:00 per la consegna entro le 13:00"
     },
     {
       "label": "Consegna",
-      "value": "gratuita alle 12:30 del giorno stesso"
-    },
-    {
-      "label": "Chiusura Via Sella",
-      "value": "17-23 agosto"
+      "value": "Gratuita; dopo le 11:00 la consegna entro le 13:00 non è garantita"
     }
   ],
   "serviceUpdates": {

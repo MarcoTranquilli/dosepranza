@@ -56,3 +56,23 @@ test('threshold summary reveals only totals and includes reservations from 09:00
  assert.equal(before.totalCents,0);assert.equal(after.totalCents,350);assert.equal(after.missingCents,1650);
  assert.equal(after.status,'STATO_IN_ATTESA');assert.equal(JSON.stringify(after).includes('user@'),false);
 });
+
+test('recovery batches require explicit decision and never imply cancellation',async()=>{
+ const {readThreshold}=require('../russo-scheduled-orders');
+ for(const [decision,status] of [[undefined,'STATO_IN_ATTESA'],['CONFIRMED','STATO_CONFERMATO'],['NOT_CONFIRMED','STATO_NON_CONFERMATO']]){
+  const db=database({'daily_batches/2026-12-03_russo':{status:'PROCESSED',totalCents:1700,decision}});
+  const original=db.doc;db.doc=path=>({...original(path),get:async()=>({data:()=>db.store.get(path)})});
+  const result=await readThreshold({db,auth:request().auth,now:new Date('2026-12-03T10:00:00Z')});
+  assert.equal(result.status,status);assert.equal(result.totalCents,1700);
+ }
+});
+
+test('processed manual recovery never resends email or modifies orders',async()=>{
+ const now=new Date('2026-12-10T10:00:00Z');
+ const batch={status:'PROCESSED',mode:'MANUAL_RECOVERY_V1',decision:'CONFIRMED',totalCents:1700,deliveryStatus:'ACCEPTED',acceptedRecipients:['already@dos.design']};
+ const db=database({'daily_batches/2026-12-10_russo':batch});
+ let sent=0;
+ const result=await runBatch({db,scheduledAt:now,clock:()=>now,transporter:{sendMail:async()=>{sent++;throw Error('must not send');}}});
+ assert.equal(result.status,'ALREADY_PROCESSED');assert.equal(sent,0);
+ assert.deepEqual(db.store.get('daily_batches/2026-12-10_russo'),batch);
+});

@@ -12,7 +12,7 @@ test('Scheduled orders appear at 09:00 Rome without a new Firestore snapshot',as
     status:'scheduled',orderStatus:'scheduled',paymentStatus:'deferred',total:7,
     items:[{name:'Panino prenotato',price:7}]
   }])));
-  await page.goto(legacyRussoAppUrl);
+  await page.goto(legacyRussoAppUrl, {waitUntil:'domcontentloaded'});
   await page.click('#btn-history');
   await expect(page.locator('#all-orders-list')).not.toContainText('Prenotazione nove');
   await page.clock.runFor(20000);
@@ -35,7 +35,7 @@ test('UAT Admin: analytics + export', async ({ page }) => {
         }});
       }`});
   });
-  await page.goto(legacyRussoAppUrl);
+  await page.goto(legacyRussoAppUrl, {waitUntil:'domcontentloaded'});
 
   await page.click('#btn-cart');
   const threshold = page.locator('#russo-threshold-user');

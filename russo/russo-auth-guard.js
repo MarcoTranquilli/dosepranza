@@ -1,8 +1,16 @@
 (() => {
   const params = new URLSearchParams(location.search);
   const isSuiteEntry = params.get('suite') === 'production';
-  const SUITE_URL = new URL('../pagnottella-gourmet/?suite=production&v=suite-return-2', location.href).href;
-  const redirectToHub = () => window.location.replace(SUITE_URL);
+  const showStatus = message => {
+    let status = document.getElementById('russo-session-status');
+    if (!status) {
+      status = document.createElement('p');
+      status.id = 'russo-session-status';
+      status.setAttribute('role', 'status');
+      (document.querySelector('main') || document.body).prepend(status);
+    }
+    status.textContent = message;
+  };
   const renderSuiteReturn = () => {
     const bar = document.getElementById('suite-return-bar');
     if (bar) bar.classList.toggle('hidden', !isSuiteEntry);
@@ -13,9 +21,10 @@
     if (access.isE2E()) return;
     try {
       const session = await access.resolveSession();
-      if (!session || !(await access.canAccessSupplier('russo', session))) redirectToHub();
+      if (!session) showStatus('Consulta il menu. Accedi con Google per confermare il tuo ordine.');
+      else if (!(await access.canAccessSupplier('russo', session))) showStatus('Questo account non è abilitato agli ordini Russo. Usa il login per cambiare account.');
     } catch (error) {
-      redirectToHub();
+      showStatus('Sessione non disponibile. Riprova il login Google: il carrello resta su questa pagina.');
     }
   };
   const bootstrap = () => {

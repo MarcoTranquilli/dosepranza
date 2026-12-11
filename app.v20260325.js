@@ -3941,7 +3941,7 @@ import { getFirestore, collection, onSnapshot, addDoc, serverTimestamp, query, o
         }
 
         function ensureHistoryVisibleForE2E() {
-            if(!isLocalE2E) return;
+            if(!isLocalE2E || state.currentView !== 'history') return;
             let email = state.user?.email || '';
             if(!email) {
                 try { email = JSON.parse(localStorage.getItem('dose_user') || 'null')?.email || ''; } catch(e) {}
@@ -4098,19 +4098,6 @@ import { getFirestore, collection, onSnapshot, addDoc, serverTimestamp, query, o
             if(isAdmin() || isRistoratore()) syncMenuAudit();
             renderDailySummaryInline();
             updateInvalidOrdersUI();
-            if(isLocalE2E && !state.e2eNavDone && (state.role === 'ristoratore' || state.role === 'admin')) {
-                state.e2eNavDone = true;
-                setTimeout(() => {
-                    window.navigate('history');
-                    const hv = document.getElementById('history-view');
-                    if(hv) {
-                        document.querySelectorAll('.view').forEach(e => e.classList.remove('active'));
-                        hv.classList.add('active');
-                    }
-                    const list = document.getElementById('orders-payments-list');
-                    if(list) { list.classList.remove('hidden'); list.style.display = 'block'; }
-                }, 0);
-            }
             ensureHistoryVisibleForE2E();
         }
 

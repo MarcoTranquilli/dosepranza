@@ -60,7 +60,7 @@ test('redirect result viene adottato prima di creare un anonimo', async ({ page 
     session: await window.DoseSupplierAccess.resolveSession(),
     calls: (globalThis as typeof globalThis & {__authCalls: Record<string, number>}).__authCalls
   }));
-  expect(result.session).toMatchObject({email:'marta.diamantini@dos.design', role:'dos_user', supplierIds:['russo','pagnottella']});
+  expect(result.session).toMatchObject({email:'marta.diamantini@dos.design', role:'coordinator', supplierIds:['russo','pagnottella']});
   expect(result.calls).toMatchObject({redirectResult:1, anonymous:0});
 });
 
@@ -92,7 +92,7 @@ test('sessione anonima preesistente viene rimossa prima del popup Google', async
     session: await window.DoseSupplierAccess.signInWithGoogle(),
     calls: (globalThis as typeof globalThis & {__authCalls: Record<string, number>}).__authCalls
   }));
-  expect(result.session).toMatchObject({email:'marta.diamantini@dos.design', role:'dos_user'});
+  expect(result.session).toMatchObject({email:'marta.diamantini@dos.design', role:'coordinator'});
   expect(result.calls).toMatchObject({signOut:1, popup:1, redirect:0, anonymous:0});
 });
 
@@ -118,16 +118,16 @@ test('popup pubblico fallito avvia redirect e conserva lo stato pending', async 
   expect(result.calls).toMatchObject({popup:1, redirect:1, anonymous:0});
 });
 
-test('auth/internal-error su popup registra errore e avvia il redirect senza anonimo', async ({ page }) => {
+test('auth/internal-error su popup resta recuperabile senza redirect automatico', async ({ page }) => {
   await installAuthHarness(page, 'popup-internal', 'gabriele@dos.design');
   const result = await page.evaluate(async () => ({
-    session: await window.DoseSupplierAccess.signInWithGoogle(),
+    error: await window.DoseSupplierAccess.signInWithGoogle().then(() => null, error => error.code),
     diagnostics: await window.DoseSupplierAccess.getAuthDiagnostics(),
     pending: sessionStorage.getItem('dose_auth_redirect_pending'),
     calls: (globalThis as typeof globalThis & {__authCalls: Record<string, number>}).__authCalls
   }));
-  expect(result.session).toBeNull();
-  expect(result.pending).toBe('1');
+  expect(result.error).toBe('auth/internal-error');
+  expect(result.pending).toBeNull();
   expect(result.diagnostics).toMatchObject({
     lastAuthErrorCode:'auth/internal-error',
     lastAuthErrorMessage:'Errore interno Firebase durante il riconoscimento Google.'
@@ -135,7 +135,7 @@ test('auth/internal-error su popup registra errore e avvia il redirect senza ano
   expect(Object.keys(result.diagnostics)).not.toEqual(expect.arrayContaining([
     'uid', 'token', 'idToken', 'refreshToken', 'localStorage'
   ]));
-  expect(result.calls).toMatchObject({popup:1, redirect:1, anonymous:0});
+  expect(result.calls).toMatchObject({popup:1, redirect:0, anonymous:0});
 });
 
 test('auth/internal-error su redirect adotta currentUser Google persistito', async ({ page }) => {

@@ -46,23 +46,12 @@ test.describe('Preview multi-fornitore', () => {
     await expect(page.locator('#supplier-control-panel')).not.toBeVisible();
   });
 
-  test('Supplier guard: senza sessione rimanda all’hub', async ({ page }) => {
-    // The raw-source UAT server does not perform the production build's asset copies.
-    await page.route('**/pagnottella-gourmet/assets/**', async route => {
-      const url = new URL(route.request().url());
-      url.pathname = url.pathname.replace('/pagnottella-gourmet/assets/', '/assets/');
-      await route.fulfill({response:await route.fetch({url:url.href})});
-    });
-    await page.route('**/pagnottella-gourmet/pagnottella.css*', async route => {
-      const url = new URL(route.request().url());
-      url.pathname = '/pagnottella/pagnottella.css';
-      await route.fulfill({response:await route.fetch({url:url.href})});
-    });
-    await page.goto(previewRussoUrl);
-
-    await expect(page).toHaveURL(url => url.pathname === '/pagnottella-gourmet/' && url.searchParams.get('suite') === 'production');
-    await expect(page.locator('#authGateGoogle')).toBeVisible();
-    await expect(page.locator('#authGateStatus')).toContainText('Nessun utente riconosciuto');
+  test('Supplier guard: senza sessione resta su Russo senza redirect', async ({ page }) => {
+    await page.route('**/supplier-access.js*', route => route.fulfill({contentType:'application/javascript',body:
+      'window.DoseSupplierAccess={isFilePreview:()=>false,isE2E:()=>false,resolveSession:async()=>null,canAccessSupplier:async()=>false};'}));
+    await page.goto(previewRussoUrl, {waitUntil:'domcontentloaded'});
+    await expect(page.locator('#russo-session-status')).toContainText('Accedi con Google');
+    await expect(page).toHaveURL(previewRussoUrl);
   });
 
   test('Pagnottella: un utente DOS autorizzato apre il catalogo pubblicato', async ({ page }) => {

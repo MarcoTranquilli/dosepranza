@@ -141,7 +141,7 @@ function pagnottellaOrdersClosed(){
   const time = new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format((globalThis.window?.DoseClock ? new Date(window.DoseClock.now()) : new Date()));
   return time >= orderCutoffCopy;
 }
-const deliveryTimeCopy = '12:30';
+const deliveryTimeCopy = '13:00';
 const appliedDiscountRate = () => {
   const cfg = DATA?.discount;
   if(!cfg || typeof cfg !== 'object' || !cfg.fallbackIncludedInPrice) return discountRate();
@@ -306,7 +306,7 @@ window.addEventListener('dose-stock-change',event=>{
 function hydrateStatic(){
   byId('brand-subtitle').textContent = `Suite DOSepranza · ${DATA.copy.eyebrow} · ordine in pochi tap`;
   byId('heroTitle').textContent = DATA.copy.headline;
-  byId('heroText').textContent = `Ordine individuale senza soglia minima di gruppo. Chiusura ordini ore 11:00. Menu dedicato con prezzi originali e scontati sempre visibili. Ordina e paga entro le ${orderCutoffCopy}, poi ricevi la consegna gratuita alle ${deliveryTimeCopy}.`;
+  byId('heroText').textContent = `Ordine individuale senza soglia minima di gruppo. Sempre ordinabile: invia entro le ${orderCutoffCopy} per la consegna gratuita entro le ${deliveryTimeCopy}. Dopo questo orario la consegna entro le ${deliveryTimeCopy} non è garantita.`;
   byId('contact-address').textContent = DATA.contact.address;
   byId('contact-hours').textContent = DATA.contact.hours;
   byId('contact-whatsapp').href = whatsappUrl('Buongiorno, desidero informazioni sul servizio DOSepranza.');
@@ -317,7 +317,7 @@ function hydrateStatic(){
   const fallbackRecipient = byId('whatsappFallbackRecipient');
   if(fallbackRecipient) fallbackRecipient.textContent = `${recipient.supplierName} · ${recipient.displayNumber}`;
   byId('price-validity-note').textContent = DATA.notes?.priceValidity
-    || `Ricette e prezzi soggetti a conferma del punto vendita. Lo sconto estivo viene applicato automaticamente fino al ${formatDate(DATA.discount?.activeUntil)}.`;
+    || 'Ricette e prezzi soggetti a conferma del punto vendita. Gli sconti applicabili sono indicati nel carrello.';
   byId('heroStats').innerHTML = DATA.highlights.map(h => `<span class="heroStat"><strong>${esc(h.label)}</strong> · ${esc(h.value)}</span>`).join('');
   byId('hero-highlight-list').innerHTML = DATA.highlights.map((h, idx) => `<span class="serviceChip ${idx===0?'serviceChipPrimary':''}" role="listitem">${esc(h.value)}</span>`).join('');
   const extrasTitle = byId('extras-preview-title');
@@ -325,7 +325,8 @@ function hydrateStatic(){
   byId('extrasPreview').innerHTML = `${DATA.extras.slice(0, 8).map(x => `<span class="extraChip">${esc(x.name)} <span>${money(x.price)}</span></span>`).join('')}<button type="button" class="extrasAllButton" onclick="scrollToExtras()">Vedi tutti i ${DATA.extras.length} ingredienti</button>`;
   byId('extrasGrid').innerHTML = DATA.extras.map(x => `<span class="extraChip">${esc(x.name)} <span>${money(x.price)}</span></span>`).join('');
   const contactHours = byId('contact-hours');
-  if(contactHours && serviceClosures().length){
+  const upcomingClosure = serviceClosures().find(item => item.to >= localDateKey(currentDate()));
+  if(contactHours && upcomingClosure){
     let notice = byId('service-closure-notice');
     if(!notice){
       notice = document.createElement('p');
@@ -333,7 +334,7 @@ function hydrateStatic(){
       notice.className = 'serviceClosureNotice';
       contactHours.insertAdjacentElement('afterend', notice);
     }
-    notice.textContent = closureCopy(serviceClosures()[0]);
+    notice.textContent = closureCopy(upcomingClosure);
     notice.classList.toggle('isActive', isOrderingClosed());
   }
   document.body.classList.toggle('serviceClosed', isOrderingClosed());

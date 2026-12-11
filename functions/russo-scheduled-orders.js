@@ -59,8 +59,8 @@ async function readThreshold({db,auth,now=new Date()}) {
   const batch=await db.doc(`daily_batches/${window.day}_russo`).get();
   const decision=batch.data();
   const status=now>=window.cutoff&&decision?.status==='PROCESSED'
-    ? decision.decision==='CONFIRMED'?'STATO_CONFERMATO':'STATO_NON_CONFERMATO' : 'STATO_IN_ATTESA';
-  const totalCents=decision?.status==='PROCESSED'?decision.totalCents:summary.totalCents;
+    ? decision.decision==='CONFIRMED'?'STATO_CONFERMATO':decision.decision==='NOT_CONFIRMED'?'STATO_NON_CONFERMATO':'STATO_IN_ATTESA' : 'STATO_IN_ATTESA';
+  const totalCents=decision?.status==='PROCESSED'&&Number.isSafeInteger(decision.totalCents)&&decision.totalCents>=0?decision.totalCents:summary.totalCents;
   return {supplierId:'russo',day:window.day,totalCents,
     thresholdCents:2000,missingCents:Math.max(0,2000-totalCents),status,asOf:now.toISOString()};
 }
