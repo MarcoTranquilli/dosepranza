@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script defer src="../shared/cutoff-time.js"></script>
 <script src="../shared/client-ux-guard.js?v=20261113-v211"></script>
-<meta name="dose-release" content="20261113-v211">
+<meta name="dose-release" content="20261211-audit">
 <meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./pagnottella.css?v=mobile-cache-recovery-1" onerror="window.DoseCacheRecovery?.recover('pagnottella-css')">
-<link rel="stylesheet" href="./production.css?v=20261113-v211" onerror="window.DoseCacheRecovery?.recover('production-css')">
+<link rel="stylesheet" href="./production.css?v=20261211-audit" onerror="window.DoseCacheRecovery?.recover('production-css')">
 <link rel="stylesheet" href="../feedback/feedback-widget.css?v=mobile-cache-recovery-1">
 <script src="../shared/cart-sync.js?v=drafts-1"></script>
 <link rel="stylesheet" href="../shared/user-experience.css?v=20261110-ux1">
@@ -64,7 +64,7 @@
             <span class="supplierChoiceTag">Alimentari Russo</span><h2>Pranzo dalla bottega</h2><p>Piatti, panini e proposte dell’Alimentari Russo con consegna gratuita.</p><small>Ordine e pagamento entro le 10:30</small><strong>Apri Alimentari Russo <span>↗</span></strong>
           </a>
           <button class="supplierChoiceCard pagnottellaCard" type="button" onclick="openShop()">
-            <img src="./assets/pagnottella/images/optimized/logo_pagnottella.webp" alt="La Pagnottella Gourmet"><span class="supplierChoiceTag">La Pagnottella Gourmet</span><h2>Panini e insalate gourmet</h2><p>Sconto estivo, consegna gratuita in pausa pranzo e riepilogo WhatsApp.</p><small>Sempre ordinabile · Consegna entro le 13:00 garantita per ordini entro le 11:00</small><strong>Apri La Pagnottella <span>→</span></strong>
+            <img src="./assets/pagnottella/images/optimized/logo_pagnottella.webp" alt="La Pagnottella Gourmet"><span class="supplierChoiceTag">La Pagnottella Gourmet</span><h2>Panini e insalate gourmet</h2><p>Consegna gratuita in pausa pranzo e riepilogo WhatsApp.</p><small>Sempre ordinabile · Consegna entro le 13:00 garantita per ordini entro le 11:00</small><strong>Apri La Pagnottella <span>→</span></strong>
           </button>
         </div>
         <p id="supplierAccessStatus" class="supplierAccessStatus" role="status" aria-live="polite"></p>
@@ -73,7 +73,7 @@
   </section>
   <main id="shop" class="shop" aria-label="Catalogo La Pagnottella Gourmet">
     <header class="topbar"><div class="brand brandExtended"><img class="suiteInlineLogo" src="../assets/branding/dosepranza-suite-logo.png" alt="DOSepranza"><img class="brandLogo" src="./assets/pagnottella/images/optimized/logo_pagnottella.webp" alt="Logo La Pagnottella Gourmet"><div><h1>La Pagnottella Gourmet</h1><p id="brand-subtitle">Suite DOSepranza · Servizio aziendale</p></div></div><div class="topActions serviceBar" aria-label="Vantaggi e azioni Pagnottella"><div class="serviceCluster" role="list" aria-label="Vantaggi ordine" id="hero-highlight-list"></div><button id="adminShortcut" class="adminShortcut hidden" onclick="scrollToPagnottellaAdmin()">Area admin</button><button class="supplierSwitch" onclick="backLanding()" aria-label="Cambia fornitore">Cambia fornitore</button></div></header>
-    <section class="hero"><img id="heroImage" src="./assets/pagnottella/images/optimized/apollo_3.webp" alt="La Pagnottella Gourmet"><div class="heroContent"><img class="heroLogo" src="./assets/pagnottella/images/optimized/logo_pagnottella.webp" alt="La Pagnottella Gourmet"><div class="eyebrow" id="heroKicker">Menu completo</div><h2 id="heroTitle">Panini e insalate gourmet, con sconto estivo e consegna gratuita in pausa pranzo.</h2><p id="heroText">Prezzi originali e scontati sempre visibili.</p><div id="heroStats" class="heroStats"></div></div></section>
+    <section class="hero"><img id="heroImage" src="./assets/pagnottella/images/optimized/apollo_3.webp" alt="La Pagnottella Gourmet"><div class="heroContent"><img class="heroLogo" src="./assets/pagnottella/images/optimized/logo_pagnottella.webp" alt="La Pagnottella Gourmet"><div class="eyebrow" id="heroKicker">Menu completo</div><h2 id="heroTitle">Panini e insalate gourmet, con consegna gratuita in pausa pranzo.</h2><p id="heroText">Prezzi originali e scontati sempre visibili.</p><div id="heroStats" class="heroStats"></div></div></section>
     <section class="briefGrid briefGridCompact"><article class="briefCard briefCardAccent"><p class="briefEyebrow">Punto vendita</p><h3 id="contact-address">Via Quintino Sella 53, Roma</h3><p id="contact-hours">Lun-Ven 8:30 - 16:30</p><p class="suiteDeliveryCopy">Ordine destinato a DOS Design S.p.a. · consegna in Via Arno 52, Roma.</p><div class="briefActions"><a id="contact-whatsapp" class="ghost" href="#" target="_blank" rel="noopener">Apri WhatsApp</a><a id="contact-site" class="ghost" href="#" target="_blank" rel="noopener">Sito ufficiale</a></div></article><article class="briefCard"><p class="briefEyebrow">Ingredienti aggiuntivi</p><h3 id="extras-preview-title">Listino completo</h3><div id="extrasPreview" class="extrasPreview"></div></article></section>
     <aside id="usual-order" class="briefCard" hidden><strong id="usual-summary"></strong><button id="usual-repeat" type="button" class="primary gold">Ripeti questo panino</button></aside><p id="usual-status" role="status"></p>
     <div class="appgrid"><section class="catalogShell" id="catalogTop"><div class="toolbar"><div class="searchLine"><div class="search"><svg class="searchIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input aria-label="Cerca nel catalogo" id="search" type="search" placeholder="Cerca per nome, ingrediente o tag..." autocomplete="off"></div><button type="button" class="filterTrigger" onclick="openFilterPanel()">Filtri <span id="activeFilterCount" class="filterCount hidden">0</span></button><button class="primary gold" onclick="openCart()">Vedi carrello</button></div><div class="tabs" id="tabs" aria-label="Categorie principali"></div><div class="filters" id="filters" aria-label="Regime alimentare"></div><div id="activeFilterSummary" class="activeFilterSummary"></div></div><div class="sectionHead"><div><h3 id="sectionTitle">Tutto il menu</h3><p id="sectionSub"></p><strong id="resultCount" class="resultCount" aria-live="polite">0 prodotti trovati</strong></div></div><div id="empty" class="empty">Nessun prodotto trovato. Prova a cancellare la ricerca o cambiare filtro.</div><div id="grid" class="grid"></div><div class="infoGrid"><div class="info"><h4>Opzioni panini</h4><p>Pane bianco incluso. Integrale ai cereali +€0,50 prima dello sconto.</p></div><div class="info"><h4>Basi insalate</h4><p>Insalata, cous cous, farro e riso inclusi. Riso venere +€1,50 prima dello sconto.</p></div><div class="info"><h4>Validità prezzi</h4><p id="price-validity-note">Ricette e prezzi soggetti a conferma del punto vendita.</p></div></div><section class="supportBlocks supportBlocksCompact"><article class="supportBlock"><h4>Listino ingredienti aggiuntivi</h4><p>Ingredienti e supplementi disponibili, con prezzo sempre leggibile.</p><div id="extrasGrid" class="extrasGrid"></div></article><article class="supportBlock"><h4>Note servizio</h4><div id="notesList" class="notesList"></div></article></section></section>
@@ -109,13 +109,13 @@
 <script src="../shared/google-login-ui.js?v=20261103-fix1"></script>
 <script src="../shared/pagnottella-orders-core.js?v=20261110-1"></script>
 <script src="../shared/pagnottella-usual.js?v=20261110-ux1"></script>
-<script src="./pagnottella.js?v=20261113-v211" onerror="window.DoseCacheRecovery?.recover('catalog-script')"></script>
+<script src="./pagnottella.js?v=20261211-audit" onerror="window.DoseCacheRecovery?.recover('catalog-script')"></script>
 <script src="./production-polish.js?v=prod-4"></script>
 <link rel="stylesheet" href="../russo/threshold-status.css?v=russo-threshold-1">
 <script src="../russo/threshold-status.js?v=20261202-scheduled"></script>
-<script src="./order-analytics.js?v=20261113-v211" onerror="window.DoseCacheRecovery?.recover('analytics-engine')"></script>
-<script src="./production-admin.js?v=20261113-v211" onerror="window.DoseCacheRecovery?.recover('analytics-ui')"></script>
-<script src="./release-watch.js?v=20261113-v211"></script>
+<script src="./order-analytics.js?v=20261211-audit" onerror="window.DoseCacheRecovery?.recover('analytics-engine')"></script>
+<script src="./production-admin.js?v=20261211-audit" onerror="window.DoseCacheRecovery?.recover('analytics-ui')"></script>
+<script src="./release-watch.js?v=20261211-audit"></script>
 <script src="../feedback/vendor/html2canvas.min.js?v=feedback-1"></script>
 <script src="../feedback/logger.js?v=feedback-1"></script>
 <script src="../feedback/diagnostics.js?v=feedback-1"></script>
