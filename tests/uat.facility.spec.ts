@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { legacyRussoAppUrl } from './helpers/routes';
 
 test('UAT Facility: stock + rifornimenti', async ({ page }) => {
-  await page.goto(legacyRussoAppUrl);
+  await page.goto(legacyRussoAppUrl, { waitUntil: 'domcontentloaded' });
 
   await page.click('#btn-frige');
   await page.waitForTimeout(500);

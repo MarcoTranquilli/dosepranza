@@ -4,7 +4,7 @@ import { legacyRussoAppUrl } from './helpers/routes';
 
 test('UAT Ristoratore: ordini Russo segregati e controlli admin esclusi', async ({ page }) => {
   await seedMultiSupplierOrders(page);
-  await page.goto(legacyRussoAppUrl);
+  await page.goto(legacyRussoAppUrl, { waitUntil: 'domcontentloaded' });
 
   await page.click('#btn-frige');
   const price = page.locator('[data-action="frige-update-price"]').first();

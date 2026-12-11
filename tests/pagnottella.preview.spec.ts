@@ -17,7 +17,7 @@ test.describe('Preview multi-fornitore', () => {
         email: 'marco.tranquilli@dos.design'
       }));
     });
-    await page.goto(previewHubUrl);
+    await page.goto(previewHubUrl, { waitUntil: 'domcontentloaded' });
 
     await expect(page.getByRole('heading', { name: /cosa ordiniamo oggi\?/i })).toBeVisible();
     await expect(page.locator('#hub-auth-status')).toContainText('Scegli il fornitore per ordinare.');
@@ -39,7 +39,7 @@ test.describe('Preview multi-fornitore', () => {
         email: 'mario.rossi@dos.design'
       }));
     });
-    await page.goto(previewHubUrl);
+    await page.goto(previewHubUrl, { waitUntil: 'domcontentloaded' });
 
     await expect(page.getByRole('link', { name: /apri alimentari russo/i })).toBeVisible();
     await expect(page.getByRole('link', { name: /apri pagnottella gourmet/i })).toBeVisible();
@@ -49,7 +49,7 @@ test.describe('Preview multi-fornitore', () => {
   test('Supplier guard: senza sessione resta su Russo senza redirect', async ({ page }) => {
     await page.route('**/supplier-access.js*', route => route.fulfill({contentType:'application/javascript',body:
       'window.DoseSupplierAccess={isFilePreview:()=>false,isE2E:()=>false,resolveSession:async()=>null,canAccessSupplier:async()=>false};'}));
-    await page.goto(previewRussoUrl, {waitUntil:'domcontentloaded'});
+    await page.goto(previewRussoUrl, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#russo-session-status')).toContainText('Accedi con Google');
     await expect(page).toHaveURL(previewRussoUrl);
   });
@@ -63,7 +63,7 @@ test.describe('Preview multi-fornitore', () => {
         email: 'mario.rossi@dos.design'
       }));
     });
-    await page.goto(previewPagnottellaUrl);
+    await page.goto(previewPagnottellaUrl, { waitUntil: 'domcontentloaded' });
 
     await expect(page).toHaveURL(/\/pagnottella\/\?store=pagnottella$/);
     await expect(page.locator('#shop')).toHaveClass(/show/);
@@ -79,7 +79,7 @@ test.describe('Preview multi-fornitore', () => {
         email: 'marco.tranquilli@dos.design'
       }));
     });
-    await page.goto(`${previewHubUrl}?next=pagnottella`);
+    await page.goto(`${previewHubUrl}?next=pagnottella`, { waitUntil: 'domcontentloaded' });
 
     await expect(page).toHaveURL(/\/pagnottella\/\?store=pagnottella$/);
     await expect(page.locator('#shop')).toHaveClass(/show/);
@@ -94,7 +94,7 @@ test.describe('Preview multi-fornitore', () => {
         email: 'marco.tranquilli@dos.design'
       }));
     });
-    await page.goto(previewRussoUrl);
+    await page.goto(previewRussoUrl, { waitUntil: 'domcontentloaded' });
 
     await expect(page.locator('#btn-menu')).toBeVisible();
     await expect(page.locator('#btn-cart')).toBeVisible();
@@ -128,7 +128,7 @@ test.describe('Preview multi-fornitore', () => {
         allergies: 'No noci'
       }]));
     });
-    await page.goto(previewPagnottellaUrl);
+    await page.goto(previewPagnottellaUrl, { waitUntil: 'domcontentloaded' });
 
     const migratedLegacyLogs = await page.evaluate(() => window.localStorage.getItem('pg_order_logs') || '');
     expect(migratedLegacyLogs).not.toContain('IT35B0832703249000000002986');
@@ -277,7 +277,7 @@ test.describe('Preview multi-fornitore', () => {
         email: 'marco.tranquilli@dos.design'
       }));
     });
-    await page.goto(previewPagnottellaFileUrl);
+    await page.goto(previewPagnottellaFileUrl, { waitUntil: 'domcontentloaded' });
 
     await expect(page.locator('#shop')).toHaveClass(/show/);
     await expect(page.locator('#sectionTitle')).toContainText('Tutto il menu');
@@ -287,7 +287,7 @@ test.describe('Preview multi-fornitore', () => {
   });
 
   test('Russo file://: apertura diretta resta disponibile per verifica locale', async ({ page }) => {
-    await page.goto(previewRussoFileUrl);
+    await page.goto(previewRussoFileUrl, { waitUntil: 'domcontentloaded' });
 
     await expect(page).toHaveURL(/^file:\/\//);
     await expect(page.locator('#btn-menu')).toBeVisible();

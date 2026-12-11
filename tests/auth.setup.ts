@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { legacyRussoAppUrl } from './helpers/routes';
 
 const roles = {
@@ -8,15 +8,16 @@ const roles = {
   admin: { name: 'Marco Tranquilli', email: 'marco.tranquilli@dos.design' }
 };
 
-async function loginAndSave(page: any, name: string, email: string, storagePath: string) {
-  await page.goto(legacyRussoAppUrl);
+async function loginAndSave(page: Page, name: string, email: string, storagePath: string) {
+  await page.goto(legacyRussoAppUrl, { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => localStorage.removeItem('dose_user'));
   await page.evaluate((payload) => {
     localStorage.setItem('dose_user', JSON.stringify(payload));
     localStorage.setItem('dose_e2e', '1');
   }, { name, email });
-  await page.reload();
-  await page.waitForTimeout(200);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#role-quick')).toContainText(email);
+  await expect(page.locator('#menu-container [data-food-tags]').first()).toBeVisible();
   await page.context().storageState({ path: storagePath });
 }
 
